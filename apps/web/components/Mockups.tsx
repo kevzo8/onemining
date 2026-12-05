@@ -1,7 +1,9 @@
-import { Activity, Cpu, Home, LayoutDashboard, Settings, Wallet } from "lucide-react";
+import { Home, LayoutDashboard, Settings, Wallet } from "lucide-react";
 
 // Product previews. They show an example rig (a laptop at 2.41 kH/s, the speed we measured on a real
-// 16 GB laptop), and the earnings line is computed from the live network when available.
+// 16 GB laptop), and the earnings line is computed from the live network when available. The phone
+// preview mirrors the real phone dashboard (PhoneOverview in Dashboard.tsx); its example pool
+// balance is a week of that laptop's estimated earnings.
 
 type Example = { xmrPerDay: number | null; usdPerDay: number | null };
 
@@ -102,7 +104,7 @@ export function PhoneMock({ example }: { example: Example }) {
             <strong style={{ fontSize: ".9rem" }}>Your rigs</strong>
           </div>
           <span className="live-pill" style={{ fontSize: ".58rem", padding: ".2rem .5rem .2rem .4rem" }}>
-            <span className="pulse" /> Live
+            <span className="pulse" /> 1 mining
           </span>
         </div>
 
@@ -133,28 +135,33 @@ export function PhoneMock({ example }: { example: Example }) {
           </text>
         </svg>
 
-        <div className="mini-stats" style={{ gridTemplateColumns: "1fr 1fr" }}>
+        {/* Same four numbers and rig row as the real dashboard on a phone. */}
+        <div className="mini-stats" style={{ gridTemplateColumns: "1fr 1fr", gap: ".4rem" }}>
           <div>
-            <small>Today</small>
-            <b style={{ fontSize: ".82rem" }}>{example.xmrPerDay !== null ? `${example.xmrPerDay.toFixed(5)} ɱ` : "—"}</b>
+            <small>Today (est.)</small>
+            <b style={{ fontSize: ".78rem" }}>{example.xmrPerDay !== null ? `${example.xmrPerDay.toFixed(5)} XMR` : "—"}</b>
           </div>
           <div>
-            <small>≈ USD</small>
-            <b style={{ fontSize: ".82rem" }}>{example.usdPerDay !== null ? `$${example.usdPerDay.toFixed(3)}` : "—"}</b>
+            <small>≈ USD / day</small>
+            <b style={{ fontSize: ".78rem" }}>{example.usdPerDay !== null ? `$${example.usdPerDay.toFixed(3)}` : "—"}</b>
+          </div>
+          <div>
+            <small>Shares</small>
+            <b style={{ fontSize: ".78rem" }}>148 / 148</b>
+          </div>
+          <div>
+            <small>Pool balance</small>
+            <b style={{ fontSize: ".78rem" }}>{example.xmrPerDay !== null ? `${(example.xmrPerDay * 7).toFixed(5)} XMR` : "—"}</b>
           </div>
         </div>
 
-        <div className="rig-row" style={{ marginTop: ".6rem", fontSize: ".7rem" }}>
+        <div className="rig-row" style={{ marginTop: ".55rem", fontSize: ".7rem" }}>
           <span className="row" style={{ gap: ".35rem" }}>
-            <Cpu size={12} /> Office laptop
+            <span className="dot dot-ok" /> <b>Office laptop</b> <span className="faint mono">2.41 kH/s</span>
           </span>
-          <span style={{ color: "var(--danger)", fontWeight: 700 }}>Stop</span>
-        </div>
-        <div className="rig-row" style={{ marginTop: ".4rem", fontSize: ".7rem" }}>
-          <span className="row" style={{ gap: ".35rem" }}>
-            <Activity size={12} /> Shares accepted
+          <span className="quick-rig-btn is-stop" style={{ fontSize: ".62rem", padding: ".15rem .5rem" }}>
+            Stop
           </span>
-          <span className="mono" style={{ color: "var(--ok)" }}>100%</span>
         </div>
 
         <div className="app-tab">

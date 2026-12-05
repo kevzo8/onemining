@@ -20,6 +20,10 @@ export type PoolPreset = {
   bestFor: string;
   pros: string[];
   cons: string[];
+  /** Extra setup after picking this pool. `kind` lets the dashboard tick a step off from live data. */
+  setup: { kind: "threshold" | "network"; title: string; body: string; required: boolean }[];
+  /** A payout amount at or below this counts as "set up" (MoneroOcean: low enough to be worth it). */
+  goodPayoutXmr: number;
 };
 
 export const POOLS: PoolPreset[] = [
@@ -35,6 +39,15 @@ export const POOLS: PoolPreset[] = [
     minPayoutXmr: 0.1,
     defaultPayoutXmr: 0.3,
     bestFor: "Big, long-running pool. Pays in larger, less frequent amounts.",
+    goodPayoutXmr: 0.1,
+    setup: [
+      {
+        kind: "threshold",
+        required: false,
+        title: "Optional: lower your payout to 0.1 XMR",
+        body: "SupportXMR starts every address at 0.3 XMR. On supportxmr.com, enter your address, click the settings icon between “XMR Pending” and “XMR Paid”, and set the payment threshold to 0.1.",
+      },
+    ],
     pros: [
       "One of the largest Monero pools, so it finds blocks often and your balance grows smoothly.",
       "Mines Monero only: what you see is exactly what you mine.",
@@ -60,6 +73,21 @@ export const POOLS: PoolPreset[] = [
     minPayoutXmr: 0.003,
     defaultPayoutXmr: 0.3,
     bestFor: "Much lower minimum payout, so small computers get paid sooner.",
+    goodPayoutXmr: 0.01,
+    setup: [
+      {
+        kind: "threshold",
+        required: true,
+        title: "Lower your payout amount on MoneroOcean",
+        body: "MoneroOcean starts every address at 0.3 XMR, which is slower than SupportXMR. On moneroocean.stream, enter your address, open its wallet settings and set the payout threshold. 0.01 XMR keeps the network fee small; 0.003 XMR is the lowest.",
+      },
+      {
+        kind: "network",
+        required: false,
+        title: "Make sure your network allows it",
+        body: "Some routers and internet providers block MoneroOcean's mining server. If your rig shows “Can't reach the pool”, set that computer's DNS to 1.1.1.1 or 8.8.8.8, allow it in your router, or switch back to SupportXMR.",
+      },
+    ],
     pros: [
       "Lowest payout is 0.003 XMR: a typical laptop gets its first payout in weeks, not a year.",
       "0% pool fee.",

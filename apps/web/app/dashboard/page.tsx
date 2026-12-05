@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function DashboardPage() {
   return (
     <main className="container" style={{ paddingBottom: "3rem" }}>
-      <section className="page-hero" style={{ paddingBottom: ".5rem" }}>
+      <section className="page-hero dash-hero" style={{ paddingBottom: ".5rem" }}>
         <span className="live-pill">
           <span className="pulse" /> Live from your own rigs
         </span>
@@ -26,7 +26,7 @@ export default function DashboardPage() {
           Every number comes from the agent on your computers, the pool, or the Monero network. Nothing is simulated.
         </p>
       </section>
-      <div style={{ marginTop: "1.5rem" }}>
+      <div style={{ marginTop: "1.25rem" }}>
         <ConvexClientProvider>
           <Dashboard />
         </ConvexClientProvider>

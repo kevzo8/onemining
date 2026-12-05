@@ -81,7 +81,9 @@ Neither choice makes your computer earn more. Only a faster CPU, or more compute
      "XMR Pending" and "XMR Paid", and set the payment threshold.
    - **MoneroOcean:** enter your address on moneroocean.stream, open its wallet settings and set the
      payout threshold (lowest 0.003 XMR).
-3. Download the agent again if yours is older than this change; the new one pins Monero (`rx/0`).
+
+If a rig still runs an old agent (one from before `rx/0` was pinned), its dashboard card says so and
+links to the update steps on the guide page (`/start-mining#update`).
 
 Each pool keeps its own balance for your address. Coins pending at one pool stay there until that
 balance reaches that pool's payout amount, so it's best to pick one and stay with it.

@@ -3,6 +3,7 @@ import { Check, ExternalLink, Minus, Settings2, Wallet } from "lucide-react";
 import { pageMetadata } from "../../lib/site";
 import { POOLS, type PoolPreset } from "../../lib/pools";
 import { PayoutWait } from "../../components/PayoutWait";
+import { PoolSetup } from "../../components/PoolSetup";
 
 export const metadata: Metadata = pageMetadata({
   title: "SupportXMR vs MoneroOcean: choosing a Monero pool and payout",
@@ -195,6 +196,22 @@ export default async function PoolsPage() {
                 ))}
               </ul>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="section" id="setup">
+        <div className="section-head">
+          <span className="eyebrow">After you pick</span>
+          <h2 className="h2">Extra setup each pool needs</h2>
+          <p className="lead">
+            SupportXMR works as soon as you pick it. MoneroOcean needs a few minutes more, or it pays no sooner than SupportXMR. Your dashboard ticks
+            these off from the pool&apos;s live data.
+          </p>
+        </div>
+        <div className="grid grid-2" style={{ alignItems: "start" }}>
+          {POOLS.map((p) => (
+            <PoolSetup key={p.id} preset={p} />
           ))}
         </div>
       </section>

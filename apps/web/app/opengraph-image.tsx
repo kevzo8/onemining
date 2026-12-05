@@ -32,10 +32,10 @@ export default function OpengraphImage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 74, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2, display: "flex", flexWrap: "wrap" }}>
-            <span>Mine Monero on your own computer.&nbsp;</span>
-            <span style={{ color: "#b9ff66" }}>See every hash.</span>
+            <span>Crypto mining,&nbsp;</span>
+            <span style={{ color: "#b9ff66" }}>made easy.</span>
           </div>
-          <div style={{ fontSize: 30, color: "#a9bcc6" }}>A 10-minute guide, a live dashboard on your phone, and a calculator that tells the truth.</div>
+          <div style={{ fontSize: 30, color: "#a9bcc6" }}>Mine Monero on the computer you already own. A 10-minute guide, a live dashboard on your phone, honest numbers.</div>
         </div>
 
         <div style={{ display: "flex", gap: 14 }}>

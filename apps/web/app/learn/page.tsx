@@ -101,6 +101,10 @@ export default function Learn() {
         <div className="section-head">
           <span className="eyebrow">Glossary</span>
           <h2 className="h2">Every word, in plain English</h2>
+          <p className="lead">
+            Crypto doesn&apos;t have to be complicated. From blockchain and proof-of-work to seed phrases and payout thresholds, every term
+            you&apos;ll meet, A to Z.
+          </p>
         </div>
         <GlossarySearch terms={GLOSSARY} />
       </section>

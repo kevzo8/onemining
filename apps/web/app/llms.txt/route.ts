@@ -22,6 +22,14 @@ the user's own wallet; ${SITE.name} never holds coins and never asks for seed ph
 - [Pools and payouts](${absoluteUrl("/pools")}): SupportXMR vs MoneroOcean side by side (fees, minimum payouts, payout fees, pool size), pros and cons, and the wait until a first payout.
 - [Dashboard](${absoluteUrl("/dashboard")}): live hashrate, shares, pool balance and remote stop/start for each linked computer.
 
+## Why Monero (XMR)
+
+- Built for ordinary CPUs: the RandomX proof-of-work algorithm gives specialised ASIC machines little advantage, so a laptop or PC can take part fairly. Bitcoin is mined by ASICs; a laptop would earn practically nothing.
+- Private by default: payments hide the sender, receiver and amount.
+- Tail emission: since 2022 every block pays at least 0.6 XMR, with no end date.
+- Open source and community-run since 2014, with no premine or token sale.
+- See [How crypto mining works, and why Monero](${absoluteUrl("/map#why-monero")}).
+
 ## Facts worth knowing
 
 - Monero uses the RandomX algorithm, designed for ordinary CPUs. A new block is found about every 2 minutes (720 per day).

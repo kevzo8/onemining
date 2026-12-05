@@ -32,7 +32,25 @@ const FEATURES = [
   { icon: KeyRound, title: "Your keys, never ours", body: "We only ever see your public address. No seed phrases, no private keys, no custody of your coins." },
 ];
 
+// Crypto buzzwords in plain English: discoverable terms, explained without hype.
+const DECODED = [
+  { term: "Cryptocurrency", plain: "Digital money that no bank runs. Monero (XMR) is one; Bitcoin is another." },
+  { term: "Blockchain", plain: "A public record book of every payment, copied on thousands of computers so nobody can fake it." },
+  { term: "Proof-of-work mining", plain: "Computers race to solve a puzzle that seals the next page of that book. Winners earn new coins." },
+  { term: "Hashrate", plain: "How many puzzle guesses your computer makes per second. A laptop does a few thousand (kH/s)." },
+  { term: "Mining pool", plain: "Thousands of miners team up and split the rewards, so you earn small steady amounts instead of almost never winning alone." },
+  { term: "Self-custody wallet", plain: "An app where only you hold the keys to your coins. Not your keys, not your coins, so we never ask for them." },
+  { term: "ASIC & GPU rigs", plain: "Expensive, loud mining machines. You don't need one: Monero is built for the ordinary CPU in your computer." },
+  { term: "Privacy coin", plain: "Monero hides who paid whom and how much, by default, like cash does." },
+  { term: "Passive income?", plain: "Honest answer: small, and maybe less than your power bill. The calculator shows your real numbers before you start." },
+];
+
 const FAQ = [
+  {
+    q: "Why Monero and not Bitcoin?",
+    a: "Bitcoin is mined by specialised ASIC machines, so a laptop would earn practically nothing. Monero's RandomX algorithm is designed for ordinary CPUs, so the computer you already own can take part fairly. It's also private by default and its block reward never runs out.",
+    link: { href: "/map#why-monero", label: "Why Monero, in plain words" },
+  },
   {
     q: "Will I make money?",
     a: "Probably not much, and possibly less than your electricity costs. A typical laptop earns a few cents of Monero a day. OneMining shows the exact numbers for your setup before and while you mine, so you can decide.",
@@ -57,6 +75,11 @@ const FAQ = [
   {
     q: "Can I mine on my phone?",
     a: "No. Phones are far too slow, overheat, and app stores don't allow it. Use your phone to watch and control the computers that mine.",
+  },
+  {
+    q: "Does my computer have to stay on? Can a laptop mine with the lid closed?",
+    a: "Laptop or desktop, it must be on, awake, online, and the terminal window where you ran “node onemining-agent.mjs start” must stay open (minimised is fine, closed is not). Nothing else needs to be open. The screen can be off and the computer locked. A closed lid works only if you set the laptop not to sleep when closed (macOS needs an external display for that), and it runs hotter, so use a lower CPU limit. Your phone can stop, start and change rigs from anywhere, but it can't wake a sleeping computer or restart an agent whose window was closed.",
+    link: { href: "/start-mining#keep-mining", label: "Sleep settings for Windows, macOS and Linux" },
   },
   {
     q: "What does it cost?",
@@ -95,11 +118,12 @@ export default async function Home() {
               <span className="pulse" /> Monero network live{net ? ` · block ${net.height.toLocaleString("en-US")}` : ""}
             </span>
             <h1 className="display reveal reveal-2">
-              Mine Monero on your own computer. <span className="grad-text">See every hash.</span>
+              Crypto mining, <span className="grad-text">made easy.</span>
             </h1>
             <p className="lead reveal reveal-3">
-              OneMining sets up the official miner for you, sends rewards straight to your own wallet, and gives you a live dashboard you
-              can control from your phone. Honest numbers, no hype.
+              Mine Monero (XMR) on the laptop or PC you already own. No mining rig, no exchange account, no jargon. OneMining sets up the
+              official miner for you, sends rewards straight to your own wallet, and gives you a live dashboard you can control from your
+              phone. Honest numbers, no hype.
             </p>
             <div className="hero-actions reveal reveal-4">
               <a className="btn btn-primary btn-lg" href="/start-mining">
@@ -191,6 +215,30 @@ export default async function Home() {
           <div style={{ textAlign: "center", marginTop: "1.75rem" }}>
             <a className="btn btn-ghost" href="/start-mining">
               Read the full guide <ArrowRight size={16} />
+            </a>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="section-head center">
+            <span className="eyebrow">Crypto, decoded</span>
+            <h2 className="h2">Crypto doesn&apos;t have to be complicated</h2>
+            <p className="lead">
+              Blockchain, proof-of-work, hashrate, self-custody: here&apos;s every buzzword you&apos;ll meet, in one plain sentence each. That&apos;s
+              all you need to know to start mining.
+            </p>
+          </div>
+          <div className="feature-grid decode-grid">
+            {DECODED.map((d) => (
+              <div key={d.term} className="card">
+                <strong>{d.term}</strong>
+                <p className="muted">{d.plain}</p>
+              </div>
+            ))}
+          </div>
+          <div style={{ textAlign: "center", marginTop: "1.5rem" }}>
+            <a className="btn btn-ghost" href="/learn#glossary">
+              More in the glossary <ArrowRight size={16} />
             </a>
           </div>
         </section>

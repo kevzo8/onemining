@@ -1,14 +1,15 @@
 "use client";
 
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Eye, EyeOff, Gauge, KeyRound, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
+import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Eye, EyeOff, Gauge, Home, KeyRound, LayoutDashboard, Settings as SettingsIcon, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
 import { PairArt } from "./Art";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { LineChart } from "./Charts";
 import { POOLS, poolFor } from "../lib/pools";
+import { PoolSetup } from "./PoolSetup";
 
 const KEY_STORAGE = "onemining.accountKey";
 const HIDE_ADDRESS_STORAGE = "onemining.hideAddress";
@@ -221,51 +222,250 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
   const good = data.rigs.reduce((sum, rig) => sum + (rig.status?.sharesGood ?? 0), 0);
   const total = data.rigs.reduce((sum, rig) => sum + (rig.status?.sharesTotal ?? 0), 0);
 
+  const netProblem = online.length === 0 && data.rigs.some((rig) => rig.status && now - rig.status.lastSeenAt < ONLINE_MS && /reach the pool/i.test(rig.status.message ?? ""));
+  const pending = poolData?.pool && !poolData.pool.unavailable ? poolData.pool.pendingXmr : null;
+  const incomeUsd = poolData?.priceUsd && xmrPerDay ? xmrPerDay * poolData.priceUsd : null;
+
+  const rigsSection = (
+    <section id="rigs" className="dash-section">
+      <div className="row spread" style={{ marginBottom: ".75rem", flexWrap: "wrap", gap: ".5rem" }}>
+        <h2 style={{ margin: 0 }}>Your rigs</h2>
+        {data.payoutAddress ? <AddRig accountKey={accountKey} now={now} rigCount={data.rigs.length} /> : null}
+      </div>
+      {data.rigs.length === 0 ? (
+        <div className="card" style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}>
+          <PairArt size={200} />
+          <h3 style={{ margin: ".5rem 0 .3rem" }}>No computers linked yet</h3>
+          <p className="muted" style={{ margin: 0 }}>
+            {data.payoutAddress ? "Click “Add a rig” above to link the computer that will mine." : "Save your Monero payout address first, then add a rig."}{" "}
+            <a href="/start-mining">See the guide</a>.
+          </p>
+        </div>
+      ) : (
+        <div className="stack" style={{ gap: "1rem" }}>
+          {/* Always-visible reminder of what keeps a rig reachable from the phone. */}
+          <div className="notice keep-hint">
+            <b>To keep mining while you&apos;re away:</b> leave the computer on and plugged in, with sleep turned off, and the terminal
+            window running the agent open (minimise it, don&apos;t close it). Your phone can stop and start rigs, but can&apos;t wake a
+            sleeping computer. <a href="/start-mining#keep-mining">Checklist and sleep settings →</a>
+          </div>
+          {data.rigs.map((rig) => (
+            <RigCard key={rig.id} accountKey={accountKey} rig={rig} now={now} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
+  const panels = (
+    <div className="grid grid-2 dash-panels" style={{ alignItems: "start" }}>
+      <section id="settings" className="dash-section dash-settings">
+        <Settings accountKey={accountKey} payoutAddress={data.payoutAddress} pool={data.pool} threadsHint={data.threadsHint} xmrPerDay={xmrPerDay} poolData={poolData} netProblem={netProblem} />
+      </section>
+      <section id="payouts" className="dash-section dash-payouts">
+        <Earnings totalHs={totalHs} xmrPerDay={xmrPerDay} poolData={poolData} now={now} />
+      </section>
+    </div>
+  );
+
   return (
-    <div className="stack" style={{ gap: "1.25rem" }}>
-      <div className="grid grid-4">
-        <Stat icon={<Server size={17} />} value={`${online.length} / ${data.rigs.length}`} label="Rigs mining" />
-        <Stat icon={<Gauge size={17} />} value={formatHashrate(totalHs)} label="Live hashrate" />
-        <Stat icon={<Activity size={17} />} value={total ? `${good} / ${total}` : "—"} label="Shares accepted" />
-        <Stat
-          icon={<Coins size={17} />}
-          value={poolData?.pool && !poolData.pool.unavailable ? xmr(poolData.pool.pendingXmr) : "—"}
-          label={poolData?.pool && !poolData.pool.unavailable ? "Pool balance (pending)" : "Pool balance"}
+    <div className="stack dash" style={{ gap: "1.25rem" }}>
+      <div id="overview" className="dash-section">
+        <div className="grid grid-4 dash-desktop-only">
+          <Stat icon={<Server size={17} />} value={`${online.length} / ${data.rigs.length}`} label="Rigs mining" />
+          <Stat icon={<Gauge size={17} />} value={formatHashrate(totalHs)} label="Live hashrate" />
+          <Stat icon={<Activity size={17} />} value={total ? `${good} / ${total}` : "—"} label="Shares accepted" />
+          <Stat icon={<Coins size={17} />} value={pending !== null ? xmr(pending) : "—"} label={pending !== null ? "Pool balance (pending)" : "Pool balance"} />
+        </div>
+        <PhoneOverview
+          accountKey={accountKey}
+          now={now}
+          rigs={data.rigs}
+          onlineCount={online.length}
+          totalHs={totalHs}
+          cpuPercent={data.threadsHint}
+          xmrPerDay={xmrPerDay}
+          incomeUsd={incomeUsd}
+          shares={total ? `${good} / ${total}` : "—"}
+          pending={pending}
         />
       </div>
 
       <Onboarding hasAddress={Boolean(data.payoutAddress)} hasRig={data.rigs.length > 0} seen={data.rigs.some((rig) => rig.status !== null)} mining={online.length > 0} />
 
-      <div className="grid grid-2" style={{ alignItems: "start" }}>
-        <Settings accountKey={accountKey} payoutAddress={data.payoutAddress} pool={data.pool} threadsHint={data.threadsHint} xmrPerDay={xmrPerDay} />
-        <Earnings totalHs={totalHs} xmrPerDay={xmrPerDay} poolData={poolData} now={now} />
-      </div>
-
-      <section>
-        <div className="row spread" style={{ marginBottom: ".75rem", flexWrap: "wrap", gap: ".5rem" }}>
-          <h2 style={{ margin: 0 }}>Your rigs</h2>
-          {data.payoutAddress ? <AddRig accountKey={accountKey} now={now} rigCount={data.rigs.length} /> : null}
-        </div>
-        {data.rigs.length === 0 ? (
-          <div className="card" style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}>
-            <PairArt size={200} />
-            <h3 style={{ margin: ".5rem 0 .3rem" }}>No computers linked yet</h3>
-            <p className="muted" style={{ margin: 0 }}>
-              {data.payoutAddress ? "Click “Add a rig” above to link the computer that will mine." : "Save your Monero payout address first, then add a rig."}{" "}
-              <a href="/start-mining">See the guide</a>.
-            </p>
-          </div>
-        ) : (
-          <div className="stack" style={{ gap: "1rem" }}>
-            {data.rigs.map((rig) => (
-              <RigCard key={rig.id} accountKey={accountKey} rig={rig} now={now} />
-            ))}
-          </div>
-        )}
-      </section>
+      {/* Once an address is saved, the rigs are what you came for; before that, settings come first. */}
+      {/* Keyed so React moves the blocks rather than remounting them (Settings keeps its "Saved" note). */}
+      {(data.payoutAddress ? [["rigs", rigsSection], ["panels", panels]] : [["panels", panels], ["rigs", rigsSection]]).map(([key, node]) => (
+        <Fragment key={key as string}>{node}</Fragment>
+      ))}
 
       <AccountKeyCard accountKey={accountKey} onSignOut={onSignOut} />
+      <DashTabs />
     </div>
+  );
+}
+
+function greeting(now: number) {
+  const hour = new Date(now).getHours();
+  return hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** Phone-only summary, laid out like the preview on the home page: a hashrate ring, today's numbers, and each rig with one-tap control. */
+function PhoneOverview({
+  accountKey,
+  now,
+  rigs,
+  onlineCount,
+  totalHs,
+  cpuPercent,
+  xmrPerDay,
+  incomeUsd,
+  shares,
+  pending,
+}: {
+  accountKey: string;
+  now: number;
+  rigs: RigRow[];
+  onlineCount: number;
+  totalHs: number;
+  cpuPercent: number;
+  xmrPerDay: number;
+  incomeUsd: number | null;
+  shares: string;
+  pending: number | null;
+}) {
+  const r = 62;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, cpuPercent / 100));
+  const [value, unit] = formatHashrate(totalHs).split(" ");
+  return (
+    <div className="card phone-overview dash-mobile-only">
+      <div className="row spread">
+        <div>
+          <div className="faint" style={{ fontSize: ".75rem" }}>{greeting(now)}</div>
+          <strong style={{ fontSize: "1.05rem" }}>Your rigs</strong>
+        </div>
+        <span className={`live-pill ${onlineCount ? "" : "is-idle"}`}>
+          <span className="pulse" /> {onlineCount ? `${onlineCount} mining` : "Not mining"}
+        </span>
+      </div>
+
+      <svg className="ring" viewBox="0 0 150 150" role="img" aria-label={`Live hashrate ${formatHashrate(totalHs)}, CPU limit ${cpuPercent}%`}>
+        <defs>
+          <linearGradient id="dash-ring" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#b9ff66" />
+            <stop offset="1" stopColor="#7cf7c0" />
+          </linearGradient>
+        </defs>
+        <circle cx="75" cy="75" r={r} className="ring-track" strokeWidth="10" fill="none" />
+        <circle cx="75" cy="75" r={r} stroke="url(#dash-ring)" strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 75 75)" opacity={onlineCount ? 1 : 0.35} />
+        <text x="75" y="72" textAnchor="middle" fontSize="24" fontWeight="800" className="ring-value">
+          {value}
+        </text>
+        <text x="75" y="91" textAnchor="middle" fontSize="10" className="ring-sub">
+          {unit} · {cpuPercent}% CPU
+        </text>
+      </svg>
+
+      <div className="mini-stats" style={{ gridTemplateColumns: "1fr 1fr" }}>
+        <div>
+          <small>Today (est.)</small>
+          <b>{xmrPerDay ? `${xmrPerDay.toFixed(5)} XMR` : "—"}</b>
+        </div>
+        <div>
+          <small>≈ USD / day</small>
+          <b>{incomeUsd !== null ? `$${incomeUsd.toFixed(3)}` : "—"}</b>
+        </div>
+        <div>
+          <small>Shares</small>
+          <b>{shares}</b>
+        </div>
+        <div>
+          <small>Pool balance</small>
+          <b>{pending !== null ? `${pending.toFixed(5)} XMR` : "—"}</b>
+        </div>
+      </div>
+
+      {rigs.length ? (
+        <div className="stack" style={{ gap: ".4rem", marginTop: ".7rem" }}>
+          {rigs.map((rig) => (
+            <QuickRig key={rig.id} accountKey={accountKey} rig={rig} now={now} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** One line per rig in the phone overview: state, speed, and a one-tap Stop / Start. */
+function QuickRig({ accountKey, rig, now }: { accountKey: string; rig: RigRow; now: number }) {
+  const sendCommand = useMutation(api.mining.sendCommand);
+  const [busy, setBusy] = useState(false);
+  const status = rig.status;
+  const seen = status ? now - status.lastSeenAt < ONLINE_MS : false;
+  const state = !status || !seen ? "offline" : status.state;
+  const running = state === "mining" || state === "starting";
+  const dot = state === "mining" ? "dot-ok" : state === "error" ? "dot-danger" : "dot-warn";
+  async function toggle() {
+    setBusy(true);
+    try {
+      await sendCommand({ key: accountKey, rigId: rig.id, type: running ? "stop" : "start" });
+    } catch {
+      // The full rig card below shows errors; keep this row simple.
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="rig-row quick-rig">
+      <a href={`#rig-${rig.id}`} className="row" style={{ gap: ".45rem", minWidth: 0, color: "inherit" }}>
+        <span className={`dot ${dot}`} />
+        <b className="quick-rig-name">{rig.name}</b>
+        <span className="faint mono">{state === "mining" ? formatHashrate(status?.hashrate60s ?? status?.hashrate10s) : state}</span>
+      </a>
+      {state === "offline" ? null : (
+        <button type="button" className={`quick-rig-btn ${running ? "is-stop" : ""}`} onClick={toggle} disabled={busy}>
+          {running ? "Stop" : "Start"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const TABS = [
+  { id: "overview", label: "Home", icon: Home },
+  { id: "rigs", label: "Rigs", icon: LayoutDashboard },
+  { id: "payouts", label: "Payouts", icon: Wallet },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
+] as const;
+
+/** Phone-only tab bar at the bottom of the screen; each tab jumps to its section and lights up while you're in it. */
+function DashTabs() {
+  const [active, setActive] = useState<string>("overview");
+  useEffect(() => {
+    const els = TABS.map((t) => document.getElementById(t.id)).filter((el): el is HTMLElement => el !== null);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActive(visible[0].target.id);
+      },
+      { rootMargin: "-35% 0px -55% 0px" },
+    );
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <nav className="dash-tabs dash-mobile-only" aria-label="Dashboard sections">
+      {TABS.map((tab) => {
+        const Icon = tab.icon;
+        return (
+          <a key={tab.id} href={`#${tab.id}`} className={active === tab.id ? "on" : undefined} aria-current={active === tab.id ? "location" : undefined} onClick={() => setActive(tab.id)}>
+            <Icon size={18} />
+            {tab.label}
+          </a>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -303,7 +503,23 @@ function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: s
   );
 }
 
-function Settings({ accountKey, payoutAddress, pool, threadsHint, xmrPerDay }: { accountKey: string; payoutAddress: string | null; pool: string; threadsHint: number; xmrPerDay: number }) {
+function Settings({
+  accountKey,
+  payoutAddress,
+  pool,
+  threadsHint,
+  xmrPerDay,
+  poolData,
+  netProblem,
+}: {
+  accountKey: string;
+  payoutAddress: string | null;
+  pool: string;
+  threadsHint: number;
+  xmrPerDay: number;
+  poolData: PoolData | null;
+  netProblem: boolean;
+}) {
   const update = useMutation(api.mining.updateSettings);
   const [address, setAddress] = useState(payoutAddress ?? "");
   // Hidden by default so dashboard screenshots are safe to share. Remembered in this browser.
@@ -421,18 +637,27 @@ function Settings({ accountKey, payoutAddress, pool, threadsHint, xmrPerDay }: {
         <p className="faint" style={{ fontSize: ".8rem", margin: ".45rem 0 0" }}>
           {chosen ? (
             <>
-              After saving, your rigs switch within about 10 seconds. To be paid at the lowest amount, {chosen.thresholdHow.charAt(0).toLowerCase() + chosen.thresholdHow.slice(1)}{" "}
-              <a href={chosen.site} target="_blank" rel="noreferrer noopener">
-                Open {chosen.name}
-              </a>
-              . Coins already pending at another pool stay there until they reach that pool&apos;s minimum.{" "}
-              <a href="/pools">Compare the pools</a>
+              After saving, your rigs switch within about 10 seconds. Coins already pending at another pool stay there until they reach that pool&apos;s
+              minimum. <a href="/pools">Compare the pools</a>
             </>
           ) : (
             "Any Monero pool that takes your wallet address as the login. Port 443 usually means TLS. Pool balance only shows for the two pools above."
           )}
         </p>
       </div>
+      {chosen ? (
+        <PoolSetup
+          preset={chosen}
+          live={
+            chosen.url === pool || poolFor(pool)?.id === chosen.id
+              ? {
+                  thresholdXmr: poolData?.pool && !poolData.pool.unavailable && poolData.pool.id === chosen.id ? poolData.pool.payoutThresholdXmr : null,
+                  netProblem,
+                }
+              : undefined
+          }
+        />
+      ) : null}
       <div className="field">
         <label>CPU use — {threads}%</label>
         <input className="range" type="range" min={10} max={100} step={5} value={threads} onChange={(e) => setThreads(Number(e.target.value))} />
@@ -636,7 +861,7 @@ function RigCard({ accountKey, rig, now }: { accountKey: string; rig: RigRow; no
   }
 
   return (
-    <div className="card">
+    <div className="card rig-card" id={`rig-${rig.id}`}>
       <div className="row spread" style={{ flexWrap: "wrap", gap: ".75rem" }}>
         <div>
           <div className="row" style={{ gap: ".5rem" }}>
@@ -686,7 +911,7 @@ function RigCard({ accountKey, rig, now }: { accountKey: string; rig: RigRow; no
           Linked. Run <span className="kbd">node onemining-agent.mjs start</span> on this computer to begin.
         </p>
       ) : (
-        <div className="grid grid-4" style={{ marginTop: "1rem", gap: ".75rem" }}>
+        <div className="grid grid-4 rig-stats" style={{ marginTop: "1rem", gap: ".75rem" }}>
           <Item label="Hashrate (1 min)" value={seen ? formatHashrate(status?.hashrate60s ?? status?.hashrate10s) : "—"} />
           <Item label="Average (15 min)" value={seen && status?.hashrate15m ? formatHashrate(status.hashrate15m) : "—"} />
           <Item label="Shares accepted" value={status?.sharesTotal ? `${status.sharesGood ?? 0} / ${status.sharesTotal}${accept !== null ? ` (${accept.toFixed(0)}%)` : ""}` : "—"} />
@@ -697,9 +922,24 @@ function RigCard({ accountKey, rig, now }: { accountKey: string; rig: RigRow; no
           <Item label="Huge pages" value={status?.hugePages === undefined ? "—" : status.hugePages ? "On" : "Off"} />
         </div>
       )}
+      {/* The phone can only reach a computer that's awake with the agent running. */}
+      {state === "offline" && status ? (
+        <p className="faint" style={{ fontSize: ".82rem", margin: ".75rem 0 0" }}>
+          Offline: this computer is asleep, off, without internet, or the terminal window running the agent was closed. Your phone can&apos;t wake it; on that computer run{" "}
+          <span className="kbd">node onemining-agent.mjs start</span> on it again. <a href="/start-mining#keep-mining">Keep it mining →</a>
+        </p>
+      ) : null}
       {status?.message && state === "error" ? <div className="notice notice-danger" style={{ marginTop: ".75rem" }}>{status.message}</div> : null}
       {/* e.g. "Can't reach the pool": the agent is running and XMRig keeps retrying. */}
       {status?.message && state === "starting" ? <div className="notice notice-warn" style={{ marginTop: ".75rem" }}>{status.message}</div> : null}
+      {/* Old agents let MoneroOcean switch XMRig to other coins' algorithms; the current one pins rx/0. */}
+      {seen && status?.algo && status.algo !== "rx/0" ? (
+        <div className="notice notice-warn" style={{ marginTop: ".75rem" }}>
+          This computer is mining <b>{status.algo}</b>, not Monero (rx/0), so it&apos;s running an old copy of the agent. Update it: stop it,
+          download the new file, start it again. No need to remove this rig or link it again.{" "}
+          <a href="/start-mining#update">Show me how (2 min)</a>
+        </div>
+      ) : null}
       {error ? <div className="notice notice-danger" style={{ marginTop: ".75rem" }}>{error}</div> : null}
 
       {status ? (

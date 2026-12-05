@@ -1,12 +1,32 @@
 import type { Metadata } from "next";
-import { BookOpen, Calculator, Check, Compass, Cpu, Eye, EyeOff, Gift, Home, LayoutDashboard, Receipt, Users, Wallet, X, Zap } from "lucide-react";
+import {
+  BookOpen,
+  Calculator,
+  Check,
+  Compass,
+  Cpu,
+  Eye,
+  EyeOff,
+  Gift,
+  Globe,
+  Home,
+  Infinity as InfinityIcon,
+  LayoutDashboard,
+  Receipt,
+  Scale,
+  Timer,
+  Users,
+  Wallet,
+  X,
+  Zap,
+} from "lucide-react";
 import { pageMetadata } from "../../lib/site";
 import { FlowDiagram } from "../../components/HowItWorks";
 
 export const metadata: Metadata = pageMetadata({
-  title: "How OneMining works, from your computer to your wallet",
+  title: "How crypto mining works, and why Monero",
   description:
-    "The journey of a mined Monero coin in six simple steps, what travels between your computer, the pool, your wallet and the dashboard, and what OneMining can and can't see.",
+    "Crypto mining made easy: the journey of a mined Monero (XMR) coin in six simple steps, why Monero is the coin a home computer can really mine (CPU-friendly RandomX, private by default, never-ending block reward) compared with Bitcoin, and what OneMining can and can't see.",
   path: "/map",
 });
 
@@ -17,6 +37,23 @@ const JOURNEY = [
   { icon: Receipt, title: "The prize is split", text: "When the pool wins, it shares the reward by how many shares each miner sent." },
   { icon: Wallet, title: "Paid to your wallet", text: "Once your balance passes the pool's minimum, it pays your own address automatically." },
   { icon: Zap, title: "You pay for power", text: "Your electricity bill is the cost. The calculator shows if the coins cover it." },
+];
+
+const WHY_MONERO = [
+  { icon: Cpu, title: "Made for ordinary computers", text: "Monero's RandomX algorithm is designed for the CPU every laptop and PC already has. No ASIC or graphics-card rig needed." },
+  { icon: Scale, title: "Fair to small miners", text: "Specialised machines barely help on RandomX, so mining stays spread across ordinary people instead of a few big mining farms." },
+  { icon: EyeOff, title: "Private by default", text: "Every payment hides the sender, the receiver and the amount. On Bitcoin, all of that is public forever." },
+  { icon: InfinityIcon, title: "The reward never runs out", text: "Since 2022 every block pays at least 0.6 XMR, forever, so there will always be something to mine." },
+  { icon: Timer, title: "Fast, steady blocks", text: "A new block about every 2 minutes (Bitcoin: about 10), so pools find rewards often and your balance grows steadily." },
+  { icon: Globe, title: "Open and community-run", text: "Running since 2014, fully open source, with no company, premine or token sale behind it." },
+];
+
+const VS = [
+  { k: "Mined with", xmr: "The CPU in any computer", btc: "Specialised ASIC machines" },
+  { k: "Can a laptop earn?", xmr: "Yes, a little each day", btc: "Practically nothing" },
+  { k: "Payments are", xmr: "Private by default", btc: "Public on the blockchain" },
+  { k: "New block every", xmr: "About 2 minutes", btc: "About 10 minutes" },
+  { k: "Block reward ends?", xmr: "No: at least 0.6 XMR forever", btc: "Yes, around the year 2140" },
 ];
 
 const SEES = ["Hashrate, shares and uptime of each linked computer", "Each computer's name, system and CPU model", "Your public Monero receive address", "The settings you choose (pool, CPU limit)"];
@@ -39,7 +76,7 @@ export default function MapPage() {
         <h1 className="display">
           From your computer <span className="grad-text">to your wallet</span>
         </h1>
-        <p className="lead">The whole path of a mined coin in six steps, what travels where, and what we can and can&apos;t see.</p>
+        <p className="lead">The whole path of a mined coin in six steps, why we mine Monero, what travels where, and what we can and can&apos;t see.</p>
       </section>
 
       <section className="section" style={{ paddingTop: "1rem" }}>
@@ -64,6 +101,63 @@ export default function MapPage() {
             );
           })}
         </ol>
+        <div className="notice keep-hint" style={{ marginTop: "1rem" }}>
+          <b>Step 1 only happens while your computer is on, awake, online, and the terminal window running the agent is open.</b> Your phone
+          is the remote: it can stop and start mining, but can&apos;t wake a sleeping computer.{" "}
+          <a href="/start-mining#keep-mining">What to leave open, and sleep settings for laptops and desktops →</a>
+        </div>
+      </section>
+
+      <section className="section" id="why-monero">
+        <div className="section-head">
+          <span className="eyebrow">Why Monero?</span>
+          <h2 className="h2">The one coin your own computer can really mine</h2>
+          <p className="lead">
+            There are thousands of cryptocurrencies, but most are mined with expensive machines or can&apos;t be mined at all. Monero (XMR) is
+            different, and that&apos;s why OneMining is built around it.
+          </p>
+        </div>
+        <div className="why-grid">
+          {WHY_MONERO.map((w) => {
+            const Icon = w.icon;
+            return (
+              <div key={w.title} className="card">
+                <span className="journey-icon">
+                  <Icon size={20} />
+                </span>
+                <h3>{w.title}</h3>
+                <p>{w.text}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="card" style={{ marginTop: "1rem", overflowX: "auto" }}>
+          <table className="table pool-table vs-table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="sr-only">On a home computer</span>
+                </th>
+                <th scope="col">Monero (XMR)</th>
+                <th scope="col">Bitcoin (BTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {VS.map((row) => (
+                <tr key={row.k}>
+                  <th scope="row">{row.k}</th>
+                  <td>{row.xmr}</td>
+                  <td>{row.btc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="faint" style={{ fontSize: ".82rem", marginTop: ".75rem" }}>
+          To be fair: Monero&apos;s price swings like any crypto, and because of its privacy some exchanges don&apos;t list it in some
+          countries. Mining it still pays straight to your own wallet either way.
+        </p>
       </section>
 
       <section className="section">

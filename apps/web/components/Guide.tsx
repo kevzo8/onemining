@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Check, Clock, Copy, Download, ExternalLink, LayoutDashboard } from "lucide-react";
+import { BatteryCharging, Check, Clock, Copy, Download, ExternalLink, LayoutDashboard, Lock, MoonStar, Plug, X } from "lucide-react";
 import { OsIcon, type Os } from "./OsIcon";
 import { MiningArt, NodeArt, PairArt, PayoutArt, ShieldArt, TerminalArt, WalletArt } from "./Art";
 
@@ -232,9 +232,391 @@ const TROUBLE = [
   },
   {
     q: "My rig shows Offline",
-    a: "The agent window was closed or the computer went to sleep. Turn off sleep while mining, then run the start command again.",
+    a: "The computer went to sleep, lost its internet, restarted, or the agent window was closed. Your phone can't wake it. Turn off sleep while plugged in (see “Keep it mining” above), then run the start command again.",
   },
 ];
+
+// What it takes for a computer to keep mining, and what the phone can and can't do. The phone only
+// talks to the dashboard; the agent picks commands up on its next report (every 10 s), so a computer
+// that's asleep, off or without the agent running can't be reached.
+const PHONE_CAN = [
+  "Stop, start and restart mining on any rig",
+  "Change the CPU limit and the pool for every rig",
+  "See hashrate, shares, pool balance and payouts live",
+  "Do it from anywhere, on any phone browser. Closing your phone changes nothing on the computers.",
+];
+const PHONE_CANT = [
+  "Turn on a computer that's off, or wake one that's asleep",
+  "Restart the agent if its terminal window was closed or the computer restarted",
+  "Reach a computer that has lost its internet connection",
+];
+
+const SLEEP_SETTINGS: Record<Os, { desktop: ReactNode; laptop: ReactNode; lid: ReactNode }> = {
+  windows: {
+    desktop: (
+      <>
+        <strong>Settings</strong> → <strong>System</strong> → <strong>Power</strong> (or Power &amp; battery) → <strong>Screen and sleep</strong> →
+        set &ldquo;put my device to sleep after&rdquo; to <strong>Never</strong>.
+      </>
+    ),
+    laptop: (
+      <>
+        Same place: set &ldquo;<strong>When plugged in</strong>, put my device to sleep after&rdquo; to <strong>Never</strong>. Leave the
+        battery setting as it is.
+      </>
+    ),
+    lid: (
+      <>
+        Press Start, type <strong>Control Panel</strong> → <strong>Hardware and Sound</strong> → <strong>Power Options</strong> →{" "}
+        <strong>Choose what closing the lid does</strong> → &ldquo;When I close the lid&rdquo;, <strong>Plugged in</strong>:{" "}
+        <strong>Do nothing</strong> → Save changes.
+      </>
+    ),
+  },
+  mac: {
+    desktop: (
+      <>
+        <strong>System Settings</strong> → <strong>Energy</strong> → turn on <strong>Prevent automatic sleeping when the display is off</strong>.
+      </>
+    ),
+    laptop: (
+      <>
+        <strong>System Settings</strong> → <strong>Battery</strong> → <strong>Options</strong> → turn on{" "}
+        <strong>Prevent automatic sleeping on power adapter when the display is off</strong>.
+      </>
+    ),
+    lid: (
+      <>
+        A MacBook sleeps when you close the lid, whatever the settings, unless it&apos;s plugged in with an external display, keyboard and
+        mouse attached (&ldquo;clamshell mode&rdquo;). Otherwise keep the lid open; the screen can still turn off.
+      </>
+    ),
+  },
+  linux: {
+    desktop: (
+      <>
+        <strong>Settings</strong> → <strong>Power</strong> → turn off <strong>Automatic Suspend</strong> (GNOME; other desktops have the same
+        switch under Power).
+      </>
+    ),
+    laptop: (
+      <>
+        <strong>Settings</strong> → <strong>Power</strong> → <strong>Automatic Suspend</strong> → turn it off for <strong>Plugged In</strong>.
+      </>
+    ),
+    lid: (
+      <>
+        In <span className="kbd">/etc/systemd/logind.conf</span> set <span className="kbd">HandleLidSwitchExternalPower=ignore</span>, then
+        restart (or run <span className="kbd">sudo systemctl restart systemd-logind</span>).
+      </>
+    ),
+  },
+};
+
+const LOCK_KEYS: Record<Os, string[]> = { windows: ["⊞ Win", "L"], mac: ["Ctrl", "⌘", "Q"], linux: ["Super", "L"] };
+const SLEEP_LABEL: Record<Os, string> = {
+  windows: "When plugged in, sleep after",
+  mac: "Prevent sleeping on power adapter",
+  linux: "Automatic suspend (plugged in)",
+};
+const WALK_KEY = "onemining.walkaway";
+
+// "Before you walk away": six visual, tickable cards. Ticks are a personal checklist kept in this
+// browser only; the dashboard's own Mining badge is the real proof the rig is running.
+function WalkAwayChecklist({ os }: { os: Os }) {
+  const [done, setDone] = useState<number[]>([]);
+  useEffect(() => {
+    try {
+      setDone(JSON.parse(sessionStorage.getItem(WALK_KEY) ?? "[]"));
+    } catch {
+      setDone([]);
+    }
+  }, []);
+  const save = (next: number[]) => {
+    setDone(next);
+    sessionStorage.setItem(WALK_KEY, JSON.stringify(next));
+  };
+  const toggle = (i: number) => save(done.includes(i) ? done.filter((x) => x !== i) : [...done, i]);
+
+  const mac = os === "mac";
+  const steps: { title: string; text: ReactNode; visual: ReactNode; warn?: boolean }[] = [
+    {
+      title: "Plug it in",
+      text: <>Laptops only. On battery, mining drains it in hours and the laptop slows itself down.</>,
+      visual: (
+        <div className="wa-vis wa-row">
+          <Plug size={26} />
+          <span className="wa-pill wa-ok">
+            <BatteryCharging size={15} /> Charging
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: "Sleep: Never",
+      text: <>One-time setting, steps below. The screen may turn off; the computer must not sleep.</>,
+      visual: (
+        <div className="wa-vis wa-setting">
+          <MoonStar size={18} />
+          <span>{SLEEP_LABEL[os]}</span>
+          <b className="wa-select">{os === "windows" ? "Never ▾" : "On"}</b>
+        </div>
+      ),
+    },
+    {
+      title: "Start the agent",
+      text: (
+        <>
+          Open {SHELL[os]} and run these two lines. Skip it if the window is already printing <b>● mining</b>.
+        </>
+      ),
+      visual: <Copyable lines={[CD[os], "node onemining-agent.mjs start"]} />,
+    },
+    {
+      title: "Dashboard says Mining",
+      text: <>Check on your phone or here. This is the proof it&apos;s really working.</>,
+      visual: (
+        <div className="wa-vis wa-row wa-rig">
+          <span className="dot dot-ok" /> <b>Your computer</b>
+          <span className="wa-pill wa-ok">MINING</span>
+        </div>
+      ),
+    },
+    {
+      title: `Minimise ${SHELL[os]}, don't close it`,
+      text: mac ? (
+        <>Click the yellow button (or ⌘ M). The red one closes it and stops mining.</>
+      ) : (
+        <>Click &ldquo;–&rdquo;. The &ldquo;×&rdquo; closes it and stops mining.</>
+      ),
+      warn: true,
+      visual: mac ? (
+        <div className="wa-vis wa-window is-mac">
+          <span className="wa-light wa-red wa-no" aria-label="Close: don't" />
+          <span className="wa-light wa-yellow wa-yes" aria-label="Minimise: yes" />
+          <span className="wa-light wa-green" />
+          <span className="wa-title">Terminal</span>
+        </div>
+      ) : (
+        <div className="wa-vis wa-window">
+          <span className="wa-title">{SHELL[os]}</span>
+          <span className="wa-btn wa-yes" aria-label="Minimise: yes">
+            –<small>Yes</small>
+          </span>
+          <span className="wa-btn">□</span>
+          <span className="wa-btn wa-no" aria-label="Close: don't">
+            ×<small>No</small>
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: "Lock the screen (optional)",
+      text: <>Fine to do. Don&apos;t log out, shut down or restart: those close the window.</>,
+      visual: (
+        <div className="wa-vis wa-row">
+          <Lock size={22} />
+          {LOCK_KEYS[os].map((k, i) => (
+            <span key={k} className="wa-keys">
+              {i ? <span className="faint">+</span> : null}
+              <span className="kbd">{k}</span>
+            </span>
+          ))}
+        </div>
+      ),
+    },
+  ];
+  const count = done.filter((i) => i < steps.length).length;
+  const all = count === steps.length;
+
+  return (
+    <div className="card wa-card" style={{ marginBottom: "1rem" }}>
+      <div className="row spread" style={{ flexWrap: "wrap", gap: ".6rem", marginBottom: ".9rem" }}>
+        <h3 style={{ margin: 0 }}>Before you walk away</h3>
+        <div className="row" style={{ gap: ".6rem" }}>
+          <span className={`badge ${all ? "badge-ok" : ""}`}>{all ? "Ready to walk away" : `${count} of ${steps.length} done`}</span>
+          {count ? (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => save([])}>
+              Start over
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div className="progress" aria-hidden="true" style={{ marginBottom: "1rem" }}>
+        <i style={{ width: `${(count / steps.length) * 100}%` }} />
+      </div>
+      <ol className="wa-grid">
+        {steps.map((step, i) => {
+          const isDone = done.includes(i);
+          return (
+            <li key={step.title} className={`wa-step ${isDone ? "is-done" : ""} ${step.warn ? "is-warn" : ""}`}>
+              <div className="wa-head">
+                <span className="wa-num" aria-hidden="true">
+                  {isDone ? <Check size={14} strokeWidth={3} /> : i + 1}
+                </span>
+                <b>{step.title}</b>
+              </div>
+              {step.visual}
+              <p>{step.text}</p>
+              <button type="button" className={`wa-tick ${isDone ? "on" : ""}`} aria-pressed={isDone} onClick={() => toggle(i)}>
+                <Check size={14} /> {isDone ? "Done" : "Tap when done"}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="faint" style={{ fontSize: ".85rem", margin: ".9rem 0 0" }}>
+        After a restart (Windows updates included), the agent doesn&apos;t start by itself: do step 3 again. Your rig, settings and history
+        are kept.
+      </p>
+    </div>
+  );
+}
+
+function KeepMining({ os }: { os: Os }) {
+  const s = SLEEP_SETTINGS[os];
+  return (
+    <section className="section" id="keep-mining" style={{ paddingTop: "4rem" }}>
+      <div className="section-head">
+        <span className="eyebrow">Keep it mining</span>
+        <h2 className="h2">What your computer needs, and what your phone can do</h2>
+        <p className="lead">
+          Your phone is the remote; your computer does the mining. The remote only works while the computer is on, awake, online, and the{" "}
+          {SHELL[os]} window running the agent is still open. Laptop or desktop, the rules are the same.
+        </p>
+      </div>
+
+      <div className="card" style={{ marginBottom: "1rem" }}>
+        <h3 style={{ marginTop: 0 }}>What is &ldquo;the agent window&rdquo;?</h3>
+        <p className="muted" style={{ marginTop: 0 }}>
+          It&apos;s the <strong style={{ color: "var(--text)" }}>{SHELL[os]}</strong> window where you typed{" "}
+          <span className="kbd">node onemining-agent.mjs start</span>. While it&apos;s mining it keeps printing lines like these:
+        </p>
+        <pre className="agent-sample">{`  xmrig │ use pool pool.supportxmr.com:443  TLSv1.3
+  xmrig │ new job from pool.supportxmr.com:443 algo rx/0
+● mining 2.41 kH/s · shares 148/148 accepted · 8 threads`}</pre>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          That window <em>is</em> the miner. Nothing else needs to be open: not the browser, not the dashboard, not this page. Close that
+          window and mining stops; minimise it and mining carries on.
+        </p>
+      </div>
+
+      <WalkAwayChecklist os={os} />
+
+      <div className="grid grid-2" style={{ alignItems: "start" }}>
+        <div className="card">
+          <h3 className="sees-title" style={{ marginTop: 0 }}>
+            <OsIcon os={os} size={17} /> Desktop: stop it sleeping
+          </h3>
+          <p className="muted" style={{ margin: 0 }}>{s.desktop}</p>
+          <p className="faint" style={{ fontSize: ".85rem", margin: ".7rem 0 0" }}>
+            The monitor can switch off; only the computer itself has to stay awake.
+          </p>
+        </div>
+        <div className="card">
+          <h3 className="sees-title" style={{ marginTop: 0 }}>
+            <OsIcon os={os} size={17} /> Laptop: stop it sleeping
+          </h3>
+          <p className="muted" style={{ margin: 0 }}>{s.laptop}</p>
+          <p className="muted" style={{ margin: ".8rem 0 0" }}>
+            <b style={{ color: "var(--text)" }}>Mining with the lid closed:</b> {s.lid}
+          </p>
+          <p className="faint" style={{ fontSize: ".85rem", margin: ".7rem 0 0" }}>
+            A closed laptop cools worse. Keep it on a hard surface, never in a bag, and use a lower CPU limit (50% or less).
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-2" style={{ marginTop: "1rem", alignItems: "start" }}>
+        <div className="card">
+          <h3 className="sees-title" style={{ marginTop: 0 }}>
+            <Check size={18} /> From your phone you can
+          </h3>
+          <ul className="sees-list">
+            {PHONE_CAN.map((t) => (
+              <li key={t}>
+                <Check size={16} className="ok" /> {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="card">
+          <h3 className="sees-title" style={{ marginTop: 0 }}>
+            <X size={18} /> Your phone can&apos;t
+          </h3>
+          <ul className="sees-list">
+            {PHONE_CANT.map((t) => (
+              <li key={t}>
+                <X size={16} className="no" /> {t}
+              </li>
+            ))}
+          </ul>
+          <p className="faint" style={{ fontSize: ".85rem", margin: ".5rem 0 0" }}>
+            Commands reach a computer within about 10 seconds. A rig shows <strong>Offline</strong> after 30 seconds without a report.
+            Tip: press <strong>Stop</strong> rather than closing the agent window, so you can start it again from your phone.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const RENAME: Record<Os, string> = {
+  windows: 'Move-Item -Force "onemining-agent (1).mjs" onemining-agent.mjs',
+  mac: 'mv -f "onemining-agent (1).mjs" onemining-agent.mjs',
+  linux: 'mv -f "onemining-agent (1).mjs" onemining-agent.mjs',
+};
+
+// How to swap in a new copy of the agent. The link to the dashboard lives in ~/.onemining/agent.json,
+// not in the downloaded file, so replacing the file keeps the same rig, settings and history.
+function UpdateAgent({ os }: { os: Os }) {
+  return (
+    <section className="section" id="update" style={{ paddingTop: "4rem" }}>
+      <div className="section-head">
+        <span className="eyebrow">Already mining?</span>
+        <h2 className="h2">Update the agent</h2>
+        <p className="lead">
+          When we release a new agent, swap the file and start it again. It takes about two minutes.{" "}
+          <strong>Don&apos;t remove your rig and don&apos;t link it again</strong>: the link is saved on your computer, not in the file, so the
+          new copy carries on as the same rig with the same history.
+        </p>
+      </div>
+      <ol className="update-steps">
+        <li>
+          <b>Stop the old agent.</b>
+          <span className="muted">
+            Click its window and press <span className="kbd">Ctrl C</span>. Wait for <em>&ldquo;Stopped. Nothing is mining now.&rdquo;</em> Keep
+            the window open; you&apos;ll use it again in step 3.
+          </span>
+        </li>
+        <li>
+          <b>Download the new copy.</b>
+          <span className="muted">It goes to your Downloads folder, next to the old one.</span>
+          <a className="btn btn-primary btn-sm" href="/download/onemining-agent.mjs" download style={{ width: "fit-content" }}>
+            <Download size={14} /> Download onemining-agent.mjs
+          </a>
+          <span className="faint" style={{ fontSize: ".85rem" }}>
+            If your browser named it <span className="kbd">onemining-agent (1).mjs</span>, paste this in the window to replace the old file
+            with it (skip it if there&apos;s no &ldquo;(1)&rdquo;):
+          </span>
+          <Copyable lines={[CD[os], RENAME[os]]} />
+        </li>
+        <li>
+          <b>Start it again.</b>
+          <span className="muted">Same window, same command as always:</span>
+          <Copyable lines={[CD[os], "node onemining-agent.mjs start"]} />
+        </li>
+        <li>
+          <b>Check it worked.</b>
+          <span className="muted">
+            Within a minute your dashboard shows <strong>Mining</strong> again. On MoneroOcean, the agent window should say{" "}
+            <span className="kbd">algo rx/0</span> next to <span className="kbd">POOL #1</span>, not <span className="kbd">algo auto</span>.
+          </span>
+        </li>
+      </ol>
+    </section>
+  );
+}
 
 export function Guide() {
   const [os, setOs] = useState<Os>("windows");
@@ -323,6 +705,8 @@ export function Guide() {
           );
         })}
       </div>
+        <KeepMining os={os} />
+        <UpdateAgent os={os} />
       </OsContext.Provider>
 
       <section className="section" style={{ paddingTop: "4rem" }}>
