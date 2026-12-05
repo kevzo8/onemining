@@ -42,7 +42,8 @@ export function WalletArt({ size = 200 }: { size?: number }) {
 }
 
 /** Browser dashboard with an "Add a rig" pairing code. */
-export function PairArt({ size = 200 }: { size?: number }) {
+// Shows an example code unless the real one is passed in (so it never contradicts the real code next to it).
+export function PairArt({ size = 200, code = "K7P2-9QXM", expires = "9:41" }: { size?: number; code?: string; expires?: string }) {
   return (
     <svg viewBox="0 0 220 160" width={size} role="img" aria-label="The dashboard showing a one-time pairing code">
       <Defs id="pair" />
@@ -54,8 +55,8 @@ export function PairArt({ size = 200 }: { size?: number }) {
       ))}
       <text x="110" y="68" textAnchor="middle" fontSize="9" fill="var(--muted)">Your pairing code</text>
       <rect x="50" y="76" width="120" height="30" rx="8" fill="rgba(185,255,102,.08)" stroke="url(#pair-g)" strokeWidth="1.5" />
-      <text x="110" y="96" textAnchor="middle" fontSize="15" fontWeight="800" fill="#b9ff66" fontFamily="monospace" letterSpacing="2">K7P2-9QXM</text>
-      <text x="110" y="124" textAnchor="middle" fontSize="8" fill="var(--faint)">expires in 9:41</text>
+      <text x="110" y="96" textAnchor="middle" fontSize="15" fontWeight="800" fill="#b9ff66" fontFamily="monospace" letterSpacing="2">{code}</text>
+      <text x="110" y="124" textAnchor="middle" fontSize="8" fill="var(--faint)">expires in {expires}</text>
     </svg>
   );
 }

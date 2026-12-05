@@ -224,7 +224,7 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
       <section>
         <div className="row spread" style={{ marginBottom: ".75rem", flexWrap: "wrap", gap: ".5rem" }}>
           <h2 style={{ margin: 0 }}>Your rigs</h2>
-          {data.payoutAddress ? <AddRig accountKey={accountKey} now={now} /> : null}
+          {data.payoutAddress ? <AddRig accountKey={accountKey} now={now} rigCount={data.rigs.length} /> : null}
         </div>
         {data.rigs.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}>
@@ -402,22 +402,28 @@ function Item({ label, value }: { label: string; value: string }) {
   );
 }
 
-function AddRig({ accountKey, now }: { accountKey: string; now: number }) {
+const PAIRING_SECONDS = 10 * 60;
+
+function AddRig({ accountKey, now, rigCount }: { accountKey: string; now: number; rigCount: number }) {
   const createPairing = useMutation(api.mining.createPairing);
-  const [pairing, setPairing] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: number; rigsBefore: number } | null>(null);
   const [error, setError] = useState("");
-  const left = pairing ? Math.max(0, Math.round((pairing.expiresAt - now) / 1000)) : 0;
+  // Clamped so a slightly-off device clock never shows more than the real 10 minutes.
+  const left = pairing ? Math.min(PAIRING_SECONDS, Math.max(0, Math.round((pairing.expiresAt - now) / 1000))) : 0;
+  // The code is single-use: once a new computer shows up, it has been used, so close the panel.
+  const linked = pairing !== null && rigCount > pairing.rigsBefore;
 
   async function make() {
     setError("");
     try {
-      setPairing(await createPairing({ key: accountKey }));
+      const created = await createPairing({ key: accountKey });
+      setPairing({ ...created, rigsBefore: rigCount });
     } catch (err) {
       setError(errorText(err));
     }
   }
 
-  if (!pairing || left === 0) {
+  if (!pairing || left === 0 || linked) {
     return (
       <div className="row" style={{ gap: ".5rem" }}>
         {error ? <span className="badge badge-danger">{error}</span> : null}
@@ -449,7 +455,7 @@ function AddRig({ accountKey, now }: { accountKey: string; now: number }) {
           <CopyLine text="node onemining-agent.mjs start" />
         </div>
         <div className="guide-art" style={{ flex: "0 0 auto" }}>
-          <PairArt size={170} />
+          <PairArt size={170} code={pairing.code} expires={`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`} />
         </div>
       </div>
       <p className="faint" style={{ fontSize: ".8rem", marginBottom: 0 }}>
