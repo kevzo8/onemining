@@ -73,7 +73,7 @@ export function ProfitCalculator({ live }: { live: LiveNetwork }) {
         </div>
 
         <div className="field">
-          <label>Hashrate</label>
+          <label>Hashrate <a className="help-link" href="#what-is-hashrate">What&apos;s this?</a></label>
           <div className="row">
             <input className="input" type="number" min={0} value={hashrate} onChange={(e) => setHashrate(Number(e.target.value) || 0)} />
             <select className="select" style={{ maxWidth: 110 }} value={unit} onChange={(e) => setUnit(Number(e.target.value))}>
@@ -88,17 +88,17 @@ export function ProfitCalculator({ live }: { live: LiveNetwork }) {
         </div>
 
         <div className="field">
-          <label>Extra power while mining (W)</label>
+          <label>Extra power while mining (W) <a className="help-link" href="#what-is-power">What&apos;s this?</a></label>
           <input className="input" type="number" min={0} value={powerW} onChange={(e) => setPowerW(Number(e.target.value) || 0)} />
         </div>
 
         <div className="field">
-          <label>Electricity $/kWh — {electricity.toFixed(3)}</label>
+          <label>Electricity $/kWh — {electricity.toFixed(3)} <a className="help-link" href="#what-is-kwh">What&apos;s this?</a></label>
           <input className="range" type="range" min={0} max={1} step={0.005} value={electricity} onChange={(e) => setElectricity(Number(e.target.value))} />
         </div>
 
         <div className="field">
-          <label>Pool fee % — {poolFee}</label>
+          <label>Pool fee % — {poolFee} <a className="help-link" href="#what-is-a-pool">What&apos;s this?</a></label>
           <input className="range" type="range" min={0} max={5} step={0.1} value={poolFee} onChange={(e) => setPoolFee(Number(e.target.value))} />
         </div>
 
@@ -112,11 +112,11 @@ export function ProfitCalculator({ live }: { live: LiveNetwork }) {
         </p>
 
         <div className="field">
-          <label>Network hashrate (H/s)</label>
+          <label>Network hashrate (H/s) <a className="help-link" href="#what-is-network-hashrate">What&apos;s this?</a></label>
           <input className="input" type="number" min={1} value={networkHashrate} onChange={(e) => setNetworkHashrate(Number(e.target.value) || 1)} />
         </div>
         <div className="field">
-          <label>Block reward (XMR) · block time {blockTime}s</label>
+          <label>Block reward (XMR) · block time {blockTime}s <a className="help-link" href="#what-is-block-reward">What&apos;s this?</a></label>
           <input className="input" type="number" min={0} step={0.1} value={blockReward} onChange={(e) => setBlockReward(Number(e.target.value) || 0)} />
         </div>
         <div className="field">

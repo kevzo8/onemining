@@ -560,3 +560,43 @@ html[data-theme="light"] .notice { background: rgba(255,206,92,.14); color: #5c4
 html[data-theme="light"] .notice-danger { background: rgba(255,122,122,.12); color: #7a1f1f; }
 html[data-theme="light"] .notice-ok { background: rgba(124,247,192,.16); color: #0b5a3e; }
 html[data-theme="light"] .range { accent-color: #5aa800; }
+
+/* Mining basics (under the calculator) */
+.basics-idea { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.5rem; align-items: center; }
+.basics-idea h3 { margin-top: 0; }
+.basics-flow { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; counter-reset: flow; }
+.basics-flow li { display: flex; align-items: center; gap: .6rem; padding: .65rem .8rem; border: 1px solid var(--stroke); border-radius: 12px; font-weight: 600; font-size: .92rem; }
+.basics-flow li svg { color: var(--accent); flex-shrink: 0; }
+.basics-sub { margin: 2.2rem 0 1rem; font-size: 1.15rem; }
+.basics-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.basics-term { scroll-margin-top: 90px; }
+.basics-term h3 { margin: .7rem 0 .4rem; font-size: 1.05rem; }
+.basics-term p { margin: .45rem 0; font-size: .93rem; }
+.basics-term:target { box-shadow: var(--glow); }
+.basics-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: rgba(185,255,102,.1); border: 1px solid rgba(185,255,102,.2); }
+.basics-analogy, .basics-calc { padding: .55rem .7rem; border-radius: 10px; color: var(--muted); }
+.basics-analogy { background: rgba(124,247,192,.07); }
+.basics-calc { background: rgba(185,255,102,.06); }
+.basics-analogy span, .basics-calc span { display: block; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: .15rem; }
+.basics-receipt ol { list-style: none; margin: 1rem 0; padding: 0; counter-reset: step; }
+.basics-receipt li { counter-increment: step; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 0; border-bottom: 1px dashed var(--stroke-strong); }
+.basics-receipt li > span { display: flex; flex-direction: column; min-width: 0; }
+.basics-receipt li > span::before { content: "Step " counter(step); font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.basics-receipt li small { color: var(--muted); font-size: .82rem; }
+.basics-receipt li > b { white-space: nowrap; font-size: 1rem; }
+.basics-receipt .basics-total { border-bottom: 0; border-top: 2px solid var(--stroke-strong); margin-top: .2rem; }
+.basics-receipt .basics-total > b { font-size: 1.3rem; }
+.basics-list { margin: .5rem 0 0; padding-left: 1.1rem; color: var(--muted); }
+.basics-list li { margin: .35rem 0; }
+.help-link { font-size: .75rem; font-weight: 600; margin-left: .4rem; color: var(--accent); }
+@media (max-width: 960px) {
+  .basics-idea { grid-template-columns: minmax(0, 1fr); }
+  .basics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .basics-grid { grid-template-columns: minmax(0, 1fr); }
+  .basics-receipt li { align-items: flex-start; flex-direction: column; gap: .2rem; }
+}
+html[data-theme="light"] .basics-analogy { background: rgba(11,143,98,.07); }
+html[data-theme="light"] .basics-calc { background: rgba(58,125,0,.06); }
+html[data-theme="light"] .basics-icon { background: rgba(58,125,0,.08); border-color: rgba(58,125,0,.18); }
