@@ -1,22 +1,21 @@
 import type { ReactNode } from "react";
-import { Cpu, Gauge, Gift, Globe2, Plug, Receipt, Users, Zap } from "lucide-react";
+import { Cpu, Gift, Receipt, Users } from "lucide-react";
 import { formatHashrate } from "../lib/network";
+import { BillArt, JackpotArt, LotteryArt, PoolArt, PowerArt, ShareArt, TicketsArt } from "./AnalogyArt";
 
-// "Mining for beginners": a plain-English walk through every calculator field, with a worked
-// example that uses the same live numbers and formulas as the calculator above it.
+// "Mining for beginners": a plain-English walk through every calculator field, with pictures.
 
 type Live = { hashrateHs: number; blockRewardXmr: number; blockTimeSec: number; priceUsd: number | null } | null;
 
-// The example matches the calculator's "Laptop" preset and its default settings.
-const EX = { hs: 2400, watts: 65, kwhPrice: 0.07, poolFee: 0.6 };
+// Example figures use the calculator's "Laptop" preset.
+const EX = { hs: 2400 };
 
-const money = (n: number, d = 3) => (n < 0 ? `−$${(-n).toFixed(d)}` : `$${n.toFixed(d)}`);
 const big = (n: number) => Math.round(n).toLocaleString("en-US");
 
-function Term({ id, icon, title, plain, analogy, calc }: { id: string; icon: ReactNode; title: string; plain: ReactNode; analogy: ReactNode; calc: ReactNode }) {
+function Term({ id, art, title, plain, analogy, calc }: { id: string; art: ReactNode; title: string; plain: ReactNode; analogy: ReactNode; calc: ReactNode }) {
   return (
     <article id={id} className="card basics-term">
-      <div className="basics-icon">{icon}</div>
+      {art}
       <h3>{title}</h3>
       <p>{plain}</p>
       <p className="basics-analogy">
@@ -34,14 +33,8 @@ export function MiningBasics({ live }: { live: Live }) {
   const ex = live
     ? (() => {
         const oneIn = live.hashrateHs / EX.hs;
-        const xmr = (EX.hs / live.hashrateHs) * drawsPerDay * live.blockRewardXmr;
-        const revenue = live.priceUsd !== null ? xmr * live.priceUsd : null;
-        const fee = revenue !== null ? revenue * (EX.poolFee / 100) : null;
-        const kwh = (EX.watts / 1000) * 24;
-        const power = kwh * EX.kwhPrice;
-        const profit = revenue !== null && fee !== null ? revenue - fee - power : null;
         const soloYears = oneIn / drawsPerDay / 365;
-        return { oneIn, xmr, revenue, fee, kwh, power, profit, soloYears };
+        return { oneIn, soloYears };
       })()
     : null;
 
@@ -67,12 +60,15 @@ export function MiningBasics({ live }: { live: Live }) {
             in the world combined. That guessing work is what &ldquo;mining&rdquo; means.
           </p>
         </div>
+        <div className="stack" style={{ gap: ".8rem" }}>
+        <LotteryArt />
         <ol className="basics-flow" aria-label="How mining works in four steps">
           <li><Cpu size={18} /> Your computer makes guesses</li>
           <li><Users size={18} /> A pool combines them with thousands of others</li>
           <li><Gift size={18} /> The pool wins draws and splits each prize</li>
           <li><Receipt size={18} /> Your share lands in your wallet</li>
         </ol>
+        </div>
       </div>
 
       {/* 2. Every calculator field, in plain words */}
@@ -80,7 +76,7 @@ export function MiningBasics({ live }: { live: Live }) {
       <div className="basics-grid">
         <Term
           id="what-is-hashrate"
-          icon={<Gauge size={20} />}
+          art={<TicketsArt />}
           title="Hashrate (H/s)"
           plain={
             <>
@@ -98,7 +94,7 @@ export function MiningBasics({ live }: { live: Live }) {
         />
         <Term
           id="what-is-network-hashrate"
-          icon={<Globe2 size={20} />}
+          art={<ShareArt oneIn={ex ? ex.oneIn : null} />}
           title="Network hashrate"
           plain={<>Everyone&apos;s guesses per second, added together across the whole world.</>}
           analogy={<>the total number of tickets in the draw. Your chance is your tickets divided by all tickets.</>}
@@ -115,7 +111,7 @@ export function MiningBasics({ live }: { live: Live }) {
         />
         <Term
           id="what-is-block-reward"
-          icon={<Gift size={20} />}
+          art={<JackpotArt reward={live ? live.blockRewardXmr : null} />}
           title="Block reward and block time"
           plain={
             <>
@@ -137,7 +133,7 @@ export function MiningBasics({ live }: { live: Live }) {
         />
         <Term
           id="what-is-a-pool"
-          icon={<Users size={20} />}
+          art={<PoolArt />}
           title="Pool and pool fee"
           plain={
             <>
@@ -157,7 +153,7 @@ export function MiningBasics({ live }: { live: Live }) {
         />
         <Term
           id="what-is-power"
-          icon={<Plug size={20} />}
+          art={<PowerArt />}
           title="Power (W, watts)"
           plain={
             <>
@@ -175,7 +171,7 @@ export function MiningBasics({ live }: { live: Live }) {
         />
         <Term
           id="what-is-kwh"
-          icon={<Zap size={20} />}
+          art={<BillArt />}
           title="Electricity price ($/kWh)"
           plain={
             <>
@@ -190,77 +186,6 @@ export function MiningBasics({ live }: { live: Live }) {
             </>
           }
         />
-      </div>
-
-      {/* 3. Worked example */}
-      <h3 className="basics-sub">How the calculator gets its answer</h3>
-      <div className="card basics-receipt">
-        <p className="muted" style={{ marginTop: 0 }}>
-          Here&apos;s the laptop example, step by step, with today&apos;s live numbers: 2,400 H/s, 65 W, electricity at $0.07/kWh, and a
-          0.6% pool fee. It matches the calculator above when you pick &ldquo;Laptop&rdquo;.
-        </p>
-        {live && ex ? (
-          <ol>
-            <li>
-              <span>
-                <b>Your share of all guesses</b>
-                <small>2,400 ÷ {formatHashrate(live.hashrateHs)}</small>
-              </span>
-              <b className="mono">1 in {big(ex.oneIn)}</b>
-            </li>
-            <li>
-              <span>
-                <b>Coins you&apos;d earn per day</b>
-                <small>
-                  your share × {big(drawsPerDay)} draws × {live.blockRewardXmr.toFixed(3)} XMR
-                </small>
-              </span>
-              <b className="mono">{ex.xmr.toFixed(6)} XMR</b>
-            </li>
-            {ex.revenue !== null && live.priceUsd !== null ? (
-              <li>
-                <span>
-                  <b>In dollars (revenue)</b>
-                  <small>× ${live.priceUsd.toFixed(2)} per XMR</small>
-                </span>
-                <b className="mono">{money(ex.revenue)}</b>
-              </li>
-            ) : null}
-            {ex.fee !== null ? (
-              <li>
-                <span>
-                  <b>Minus the pool fee</b>
-                  <small>0.6% of revenue</small>
-                </span>
-                <b className="mono">−${ex.fee.toFixed(4)}</b>
-              </li>
-            ) : null}
-            <li>
-              <span>
-                <b>Minus electricity</b>
-                <small>65 W × 24 h = {ex.kwh.toFixed(2)} kWh × $0.07</small>
-              </span>
-              <b className="mono" style={{ color: "var(--danger)" }}>−${ex.power.toFixed(3)}</b>
-            </li>
-            {ex.profit !== null ? (
-              <li className="basics-total">
-                <span>
-                  <b>Profit per day</b>
-                  <small>revenue − fee − electricity</small>
-                </span>
-                <b className="mono" style={{ color: ex.profit < 0 ? "var(--danger)" : "var(--ok)" }}>
-                  {money(ex.profit)}
-                </b>
-              </li>
-            ) : null}
-          </ol>
-        ) : (
-          <p className="notice">Live network numbers are unavailable right now, so the worked example can&apos;t be shown. Try again shortly.</p>
-        )}
-        <p className="faint" style={{ marginBottom: 0, fontSize: ".85rem" }}>
-          <b>Break-even $/kWh</b> in the calculator is the electricity price at which the last line would be exactly $0. If your price is
-          lower, you make a profit; if it&apos;s higher, you lose money. Estimates only: difficulty and price change every day.
-        </p>
       </div>
 
       {/* 4. Honest bottom line */}

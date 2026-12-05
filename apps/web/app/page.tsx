@@ -15,6 +15,7 @@ import {
 import { MiningArt, PairArt, WalletArt } from "../components/Art";
 import { DashboardMock, PhoneMock } from "../components/Mockups";
 import { formatHashrate, getMoneroNetwork, xmrPerDay } from "../lib/network";
+import { JsonLd } from "../components/JsonLd";
 
 export const revalidate = 300;
 
@@ -58,6 +59,12 @@ const FAQ = [
   },
 ];
 
+const FAQ_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: item.a } })),
+};
+
 function usd(value: number) {
   const sign = value < 0 ? "−" : "";
   return `${sign}$${Math.abs(value).toFixed(3)}`;
@@ -72,6 +79,7 @@ export default async function Home() {
 
   return (
     <main>
+      <JsonLd data={FAQ_SCHEMA} />
       <div className="container" style={{ position: "relative" }}>
         <div className="orb orb-a" />
         <div className="orb orb-b" />

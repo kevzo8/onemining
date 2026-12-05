@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "../../lib/site";
 import { Ban, Calculator, Cpu, KeyRound, ShieldCheck, Users, Wallet, Zap } from "lucide-react";
 import { MiningArt, PayoutArt, ShieldArt } from "../../components/Art";
 import { GlossarySearch } from "../../components/GlossarySearch";
 import { GLOSSARY, SAFETY } from "../../content/education";
 
 export const metadata: Metadata = {
-  title: "Crypto mining explained simply — OneMining",
-  description: "What mining is, how pools and wallets work, whether it pays, and how to stay safe, in plain words.",
+  ...pageMetadata({
+    title: "Crypto mining explained simply",
+    description: "What crypto mining is, how pools and wallets work, whether mining at home pays, and how to stay safe, in plain words with a searchable glossary.",
+    path: "/learn",
+  }),
 };
 
 const BASICS = [

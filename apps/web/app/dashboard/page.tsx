@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "../../lib/site";
 import { ConvexClientProvider } from "../../components/ConvexClientProvider";
 import { Dashboard } from "../../components/Dashboard";
 
 export const metadata: Metadata = {
-  title: "Dashboard — OneMining",
-  description: "Your rigs, live hashrate, shares, pool balance and remote control.",
-  robots: { index: false },
+  ...pageMetadata({
+    title: "Mining dashboard",
+    description: "Your rigs, live hashrate, shares, pool balance and remote control.",
+    path: "/dashboard",
+  }),
+  robots: { index: false, follow: true },
 };
 
 export default function DashboardPage() {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "../../lib/site";
 import { ProfitCalculator } from "../../components/ProfitCalculator";
 import { MiningBasics } from "../../components/MiningBasics";
 import { getMoneroNetwork } from "../../lib/network";
@@ -6,8 +7,11 @@ import { getMoneroNetwork } from "../../lib/network";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Monero mining calculator — OneMining",
-  description: "What your computer would earn mining Monero today, after pool fee and electricity, using live network difficulty and price.",
+  ...pageMetadata({
+    title: "Monero mining calculator: what would your computer earn?",
+    description: "Free Monero (XMR) mining calculator using today's live difficulty, block reward and price. See profit per day after pool fee and electricity, with hashrate, watts and $/kWh explained in plain English.",
+    path: "/profit",
+  }),
 };
 
 export default async function Profit() {
