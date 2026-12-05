@@ -1,0 +1,19 @@
+{
+  "name": "@onemining/mining-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OneMining mining-engine scaffold: verified-source allowlist, XMRig config/CLI generation, checksum verify. NO execution, NO download, NO real mining, NOT profitable claims.",
+  "license": "UNLICENSED",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@onemining/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OneMining backend abstraction: repository interface + adapters (Convex / Postgres-Supabase). Keeps app independent of vendor; not a swap guarantee.",
+  "license": "UNLICENSED",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

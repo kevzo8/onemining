@@ -1,0 +1,27 @@
+{
+  "name": "onemining",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OneMining \u00e2\u20ac\u201d consumer crypto-mining app (web + desktop + mobile/Android/iOS).",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run dev --workspace @onemining/web",
+    "agent": "node apps/agent/onemining-agent.mjs",
+    "convex": "convex dev",
+    "build:agent": "esbuild apps/agent/onemining-agent.mjs --bundle --platform=node --format=esm --target=node20 --outfile=apps/web/public/download/onemining-agent.mjs --banner:js=\"// OneMining agent (bundled). Source: apps/agent/onemining-agent.mjs\""
+  },
+  "dependencies": {
+    "convex": "^1.51.1"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "convex-test": "^0.0.75",
+    "vitest": "^5.1.2"
+  }
+}

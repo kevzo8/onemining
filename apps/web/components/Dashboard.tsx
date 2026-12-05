@@ -1,0 +1,629 @@
+"use client";
+
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
+import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Gauge, KeyRound, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
+import { PairArt } from "./Art";
+import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { LineChart } from "./Charts";
+
+const KEY_STORAGE = "onemining.accountKey";
+const ONLINE_MS = 30_000;
+const DEFAULT_POWER_W = 65;
+const DEFAULT_PRICE_KWH = 0.07;
+
+// ------------------------------------------------------------------ helpers
+
+function newKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function errorText(err: unknown) {
+  if (err instanceof ConvexError) return typeof err.data === "string" ? err.data : JSON.stringify(err.data);
+  const message = err instanceof Error ? err.message : String(err);
+  return message.replace(/^\[.*?\]\s*/, "").replace(/^Uncaught (Convex)?Error:\s*/, "").split("\n")[0];
+}
+
+export function formatHashrate(hs?: number | null) {
+  if (!hs) return "0 H/s";
+  if (hs >= 1e6) return `${(hs / 1e6).toFixed(2)} MH/s`;
+  if (hs >= 1e3) return `${(hs / 1e3).toFixed(2)} kH/s`;
+  return `${Math.round(hs)} H/s`;
+}
+
+function formatDuration(sec?: number | null) {
+  if (!sec) return "—";
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${Math.floor(sec % 60)}s`;
+}
+
+function ago(at: number, now: number) {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return new Date(at).toLocaleDateString();
+}
+
+const xmr = (value: number, digits = 6) => `${value.toFixed(digits)} XMR`;
+const usd = (value: number) => `${value < 0 ? "−" : ""}$${Math.abs(value).toFixed(value !== 0 && Math.abs(value) < 1 ? 3 : 2)}`;
+
+function useNow(intervalMs = 5000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+class QueryErrorBoundary extends Component<{ onReset: () => void; children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(error: unknown) {
+    return { error: errorText(error) };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="card" style={{ maxWidth: 560 }}>
+        <div className="notice notice-danger" style={{ marginBottom: "1rem" }}>{this.state.error}</div>
+        <button className="btn btn-ghost" type="button" onClick={this.props.onReset}>
+          <LogOut size={16} className="ic" /> Use a different account key
+        </button>
+      </div>
+    );
+  }
+}
+
+// ------------------------------------------------------------------ entry
+
+export function Dashboard() {
+  const [key, setKey] = useState<string | null | undefined>(undefined);
+  useEffect(() => setKey(localStorage.getItem(KEY_STORAGE)), []);
+
+  const remember = (value: string | null) => {
+    if (value) localStorage.setItem(KEY_STORAGE, value);
+    else localStorage.removeItem(KEY_STORAGE);
+    setKey(value);
+  };
+
+  if (key === undefined) return <p className="muted">Loading…</p>;
+  if (!key) return <Welcome onReady={remember} />;
+  return (
+    <QueryErrorBoundary key={key} onReset={() => remember(null)}>
+      <Signed accountKey={key} onSignOut={() => remember(null)} />
+    </QueryErrorBoundary>
+  );
+}
+
+function Welcome({ onReady }: { onReady: (key: string) => void }) {
+  const createAccount = useMutation(api.mining.createAccount);
+  const [existing, setExisting] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function create() {
+    setBusy(true);
+    setError("");
+    try {
+      const key = newKey();
+      await createAccount({ key });
+      onReady(key);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid grid-2">
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>New here?</h2>
+        <p className="muted">
+          Create a private dashboard. There&apos;s no email or password: you get an account key that only you keep. We store only a
+          fingerprint of it.
+        </p>
+        <button className="btn btn-primary" type="button" onClick={create} disabled={busy}>
+          <Plus size={16} className="ic" /> Create my dashboard
+        </button>
+      </div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Already have a key?</h2>
+        <p className="muted">Paste the account key you saved to open your dashboard on this device.</p>
+        <div className="field">
+          <input className="input mono" value={existing} onChange={(e) => setExisting(e.target.value.trim())} placeholder="Account key" />
+        </div>
+        <button className="btn btn-ghost" type="button" disabled={existing.length < 32} onClick={() => onReady(existing)}>
+          <KeyRound size={16} className="ic" /> Open dashboard
+        </button>
+      </div>
+      {error ? <div className="notice notice-danger">{error}</div> : null}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ signed in
+
+type PoolData = {
+  network: { difficulty: number; blockRewardXmr: number; height: number; blockTimeSec: number } | null;
+  priceUsd: number | null;
+  pool:
+    | { name: string; unavailable: true }
+    | {
+        name: string;
+        unavailable?: undefined;
+        hashrate: number;
+        lastShareAt: number | null;
+        validShares: number;
+        invalidShares: number;
+        pendingXmr: number;
+        paidXmr: number;
+        payments: { at: number; xmr: number; tx: string }[];
+        statsUrl: string;
+      }
+    | null;
+};
+
+function usePoolData(address: string | null, pool: string) {
+  const [data, setData] = useState<PoolData | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetch(`/api/pool?${new URLSearchParams({ address: address ?? "", pool })}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => alive && json && setData(json))
+        .catch(() => undefined);
+    void load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [address, pool]);
+  return data;
+}
+
+function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () => void }) {
+  const data = useQuery(api.mining.dashboard, { key: accountKey });
+  const now = useNow();
+  const poolData = usePoolData(data?.payoutAddress ?? null, data?.pool ?? "");
+
+  if (data === undefined) return <p className="muted">Loading your dashboard…</p>;
+
+  const online = data.rigs.filter((rig) => rig.status && rig.status.state === "mining" && now - rig.status.lastSeenAt < ONLINE_MS);
+  const totalHs = online.reduce((sum, rig) => sum + (rig.status?.hashrate60s ?? rig.status?.hashrate10s ?? 0), 0);
+  const good = data.rigs.reduce((sum, rig) => sum + (rig.status?.sharesGood ?? 0), 0);
+  const total = data.rigs.reduce((sum, rig) => sum + (rig.status?.sharesTotal ?? 0), 0);
+
+  return (
+    <div className="stack" style={{ gap: "1.25rem" }}>
+      <div className="grid grid-4">
+        <Stat icon={<Server size={17} />} value={`${online.length} / ${data.rigs.length}`} label="Rigs mining" />
+        <Stat icon={<Gauge size={17} />} value={formatHashrate(totalHs)} label="Live hashrate" />
+        <Stat icon={<Activity size={17} />} value={total ? `${good} / ${total}` : "—"} label="Shares accepted" />
+        <Stat
+          icon={<Coins size={17} />}
+          value={poolData?.pool && !poolData.pool.unavailable ? xmr(poolData.pool.pendingXmr) : "—"}
+          label={poolData?.pool && !poolData.pool.unavailable ? "Pool balance (pending)" : "Pool balance"}
+        />
+      </div>
+
+      <Onboarding hasAddress={Boolean(data.payoutAddress)} hasRig={data.rigs.length > 0} seen={data.rigs.some((rig) => rig.status !== null)} mining={online.length > 0} />
+
+      <div className="grid grid-2" style={{ alignItems: "start" }}>
+        <Settings accountKey={accountKey} payoutAddress={data.payoutAddress} pool={data.pool} threadsHint={data.threadsHint} />
+        <Earnings totalHs={totalHs} poolData={poolData} now={now} />
+      </div>
+
+      <section>
+        <div className="row spread" style={{ marginBottom: ".75rem", flexWrap: "wrap", gap: ".5rem" }}>
+          <h2 style={{ margin: 0 }}>Your rigs</h2>
+          {data.payoutAddress ? <AddRig accountKey={accountKey} now={now} /> : null}
+        </div>
+        {data.rigs.length === 0 ? (
+          <div className="card" style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}>
+            <PairArt size={200} />
+            <h3 style={{ margin: ".5rem 0 .3rem" }}>No computers linked yet</h3>
+            <p className="muted" style={{ margin: 0 }}>
+              {data.payoutAddress ? "Click “Add a rig” above to link the computer that will mine." : "Save your Monero payout address first, then add a rig."}{" "}
+              <a href="/start-mining">See the guide</a>.
+            </p>
+          </div>
+        ) : (
+          <div className="stack" style={{ gap: "1rem" }}>
+            {data.rigs.map((rig) => (
+              <RigCard key={rig.id} accountKey={accountKey} rig={rig} now={now} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <AccountKeyCard accountKey={accountKey} onSignOut={onSignOut} />
+    </div>
+  );
+}
+
+function Onboarding({ hasAddress, hasRig, seen, mining }: { hasAddress: boolean; hasRig: boolean; seen: boolean; mining: boolean }) {
+  if (mining) return null;
+  const steps = [
+    { done: hasAddress, title: "Payout address", body: "Your Monero receive address" },
+    { done: hasRig, title: "Link a computer", body: "Add a rig, run the pair command" },
+    { done: seen, title: "Start the agent", body: "node onemining-agent.mjs start" },
+    { done: mining, title: "Mining", body: "Hashrate and shares appear live" },
+  ];
+  const current = steps.findIndex((step) => !step.done);
+  return (
+    <div className="stepper" aria-label="Setup progress">
+      {steps.map((step, index) => (
+        <div key={step.title} className={step.done ? "done" : index === current ? "current" : ""}>
+          <b>
+            {step.done ? <CheckCircle2 size={15} color="var(--ok)" /> : <span className="step-badge" style={{ width: 20, height: 20, fontSize: ".7rem", margin: 0 }}>{index + 1}</span>}
+            {step.title}
+          </b>
+          {step.body}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
+  return (
+    <div className="card stat-card">
+      <span className="stat-icon">{icon}</span>
+      <div className="stat-value" style={{ fontSize: "1.5rem" }}>{value}</div>
+      <div className="stat-label">{label}</div>
+    </div>
+  );
+}
+
+function Settings({ accountKey, payoutAddress, pool, threadsHint }: { accountKey: string; payoutAddress: string | null; pool: string; threadsHint: number }) {
+  const update = useMutation(api.mining.updateSettings);
+  const [address, setAddress] = useState(payoutAddress ?? "");
+  const [poolUrl, setPoolUrl] = useState(pool);
+  const [threads, setThreads] = useState(threadsHint);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const dirty = address !== (payoutAddress ?? "") || poolUrl !== pool || threads !== threadsHint;
+
+  async function save() {
+    setStatus(null);
+    try {
+      await update({ key: accountKey, payoutAddress: address, pool: poolUrl, threadsHint: threads });
+      setStatus({ ok: true, text: "Saved. Running rigs pick this up within about 10 seconds." });
+    } catch (err) {
+      setStatus({ ok: false, text: errorText(err) });
+    }
+  }
+
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>
+        <Wallet size={17} className="ic" /> Payout and mining settings
+      </h3>
+      <div className="field">
+        <label>Monero (XMR) payout address</label>
+        <input className="input mono" value={address} onChange={(e) => setAddress(e.target.value.trim())} placeholder="4… or 8… (95 characters)" />
+        <p className="faint" style={{ fontSize: ".8rem", margin: ".35rem 0 0" }}>
+          Your public receiving address from your own wallet (e.g. Cake Wallet, Feather). Never a seed phrase or private key.
+        </p>
+      </div>
+      <div className="field">
+        <label>Pool</label>
+        <input className="input mono" value={poolUrl} onChange={(e) => setPoolUrl(e.target.value.trim())} />
+        <p className="faint" style={{ fontSize: ".8rem", margin: ".35rem 0 0" }}>
+          SupportXMR (default) shows your pool balance here. Port 443 uses TLS.
+        </p>
+      </div>
+      <div className="field">
+        <label>CPU use — {threads}%</label>
+        <input className="range" type="range" min={10} max={100} step={5} value={threads} onChange={(e) => setThreads(Number(e.target.value))} />
+        <p className="faint" style={{ fontSize: ".8rem", margin: ".35rem 0 0" }}>50% keeps most computers cool and usable.</p>
+      </div>
+      <button className="btn btn-primary" type="button" onClick={save} disabled={!dirty}>
+        <Save size={16} className="ic" /> Save
+      </button>
+      {status ? (
+        <div className={`notice ${status.ok ? "notice-ok" : "notice-danger"}`} style={{ marginTop: ".75rem" }}>
+          {status.text}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Earnings({ totalHs, poolData, now }: { totalHs: number; poolData: PoolData | null; now: number }) {
+  const [watts, setWatts] = useState(DEFAULT_POWER_W);
+  const [priceKwh, setPriceKwh] = useState(DEFAULT_PRICE_KWH);
+  const net = poolData?.network;
+  const price = poolData?.priceUsd ?? null;
+  // Expected coins/day = your share of network hashrate × blocks per day × reward. Before the 0.6% pool fee.
+  const xmrPerDay = net && totalHs ? (totalHs * 86400 * net.blockRewardXmr) / net.difficulty : 0;
+  const incomeUsd = price ? xmrPerDay * price : null;
+  const powerUsd = totalHs ? (watts / 1000) * 24 * priceKwh : 0;
+  const pool = poolData?.pool;
+
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>Earnings</h3>
+      {pool && !pool.unavailable ? (
+        <dl className="grid grid-2" style={{ gap: ".5rem", margin: "0 0 1rem" }}>
+          <Item label="Pending at pool" value={xmr(pool.pendingXmr)} />
+          <Item label="Paid to you" value={xmr(pool.paidXmr)} />
+          <Item label="Pool sees" value={formatHashrate(pool.hashrate)} />
+          <Item label="Last share" value={pool.lastShareAt ? ago(pool.lastShareAt, now) : "—"} />
+        </dl>
+      ) : pool?.unavailable ? (
+        <p className="muted">SupportXMR has no record for this address yet. It appears after the first accepted share.</p>
+      ) : (
+        <p className="muted">Pool balance is shown for SupportXMR. For other pools, check the pool&apos;s own site.</p>
+      )}
+
+      <div className="hr" />
+      <p className="muted" style={{ marginBottom: ".5rem" }}>
+        Estimate at your current live hashrate ({formatHashrate(totalHs)}):
+      </p>
+      <dl className="grid grid-2" style={{ gap: ".5rem", margin: 0 }}>
+        <Item label="XMR per day" value={totalHs ? xmr(xmrPerDay, 8) : "—"} />
+        <Item label="Income per day" value={incomeUsd !== null && totalHs ? usd(incomeUsd) : "—"} />
+        <Item label="Electricity per day" value={totalHs ? usd(powerUsd) : "—"} />
+        <Item label="Profit per day" value={incomeUsd !== null && totalHs ? usd(incomeUsd - powerUsd) : "—"} />
+      </dl>
+      <div className="row" style={{ gap: ".75rem", marginTop: ".75rem", flexWrap: "wrap" }}>
+        <label className="faint" style={{ fontSize: ".8rem" }}>
+          Extra power while mining (W){" "}
+          <input className="input" style={{ width: 80, display: "inline-block", padding: ".3rem .5rem" }} type="number" min={0} value={watts} onChange={(e) => setWatts(Math.max(0, Number(e.target.value) || 0))} />
+        </label>
+        <label className="faint" style={{ fontSize: ".8rem" }}>
+          $/kWh{" "}
+          <input className="input" style={{ width: 80, display: "inline-block", padding: ".3rem .5rem" }} type="number" min={0} step={0.01} value={priceKwh} onChange={(e) => setPriceKwh(Math.max(0, Number(e.target.value) || 0))} />
+        </label>
+      </div>
+      <p className="faint" style={{ fontSize: ".78rem", marginTop: ".75rem", marginBottom: 0 }}>
+        Uses Monero&apos;s live difficulty{net ? ` (${(net.difficulty / 1e9).toFixed(1)} G)` : ""} and block reward
+        {net ? ` (${net.blockRewardXmr.toFixed(3)} XMR)` : ""}, XMR at {price ? `$${price.toFixed(2)}` : "—"} (CoinGecko). Before pool fee
+        and XMRig&apos;s 1% donation. An estimate, not income; not investment advice.
+      </p>
+    </div>
+  );
+}
+
+function Item({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="faint" style={{ fontSize: ".75rem", textTransform: "uppercase", letterSpacing: ".06em" }}>{label}</dt>
+      <dd className="mono" style={{ margin: 0, fontWeight: 600 }}>{value}</dd>
+    </div>
+  );
+}
+
+function AddRig({ accountKey, now }: { accountKey: string; now: number }) {
+  const createPairing = useMutation(api.mining.createPairing);
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [error, setError] = useState("");
+  const left = pairing ? Math.max(0, Math.round((pairing.expiresAt - now) / 1000)) : 0;
+
+  async function make() {
+    setError("");
+    try {
+      setPairing(await createPairing({ key: accountKey }));
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  if (!pairing || left === 0) {
+    return (
+      <div className="row" style={{ gap: ".5rem" }}>
+        {error ? <span className="badge badge-danger">{error}</span> : null}
+        <button className="btn btn-primary btn-sm" type="button" onClick={make}>
+          <Plus size={15} className="ic" /> Add a rig
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card" style={{ width: "100%" }}>
+      <div className="row spread" style={{ flexWrap: "wrap", gap: ".5rem" }}>
+        <strong>Link a computer</strong>
+        <span className="badge badge-warn">
+          Code expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+        </span>
+      </div>
+      <div className="row" style={{ gap: "1.25rem", alignItems: "center", flexWrap: "wrap", marginTop: ".5rem" }}>
+        <div style={{ flex: "1 1 320px" }}>
+          <p className="muted" style={{ marginTop: 0 }}>
+            On the computer that will mine (with <a href="https://nodejs.org/en/download" target="_blank" rel="noreferrer noopener">Node.js</a> installed),
+            download the agent, open a terminal in your Downloads folder and run:
+          </p>
+          <a className="btn btn-ghost btn-sm" href="/download/onemining-agent.mjs" download style={{ marginBottom: ".75rem" }}>
+            <Download size={14} className="ic" /> Download onemining-agent.mjs
+          </a>
+          <CopyLine text={`node onemining-agent.mjs pair ${pairing.code}`} />
+          <CopyLine text="node onemining-agent.mjs start" />
+        </div>
+        <div className="guide-art" style={{ flex: "0 0 auto" }}>
+          <PairArt size={170} />
+        </div>
+      </div>
+      <p className="faint" style={{ fontSize: ".8rem", marginBottom: 0 }}>
+        The agent downloads the official XMRig from GitHub, checks its SHA-256, and starts mining with the settings on this page.
+        Windows Defender often flags miners; the agent tells you which single folder to exclude if that happens.{" "}
+        <a href="/start-mining#antivirus">Step-by-step help</a>.
+      </p>
+    </div>
+  );
+}
+
+function CopyLine({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="code-row" style={{ display: "flex", alignItems: "center", gap: ".5rem", marginBottom: ".5rem" }}>
+      <pre className="code" style={{ margin: 0, flex: 1 }}>{text}</pre>
+      <button
+        className="btn btn-ghost btn-sm"
+        type="button"
+        onClick={() => {
+          void navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        <Copy size={14} className="ic" /> {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
+type RigRow = NonNullable<ReturnType<typeof useQuery<typeof api.mining.dashboard>>>["rigs"][number];
+
+function RigCard({ accountKey, rig, now }: { accountKey: string; rig: RigRow; now: number }) {
+  const sendCommand = useMutation(api.mining.sendCommand);
+  const removeRig = useMutation(api.mining.removeRig);
+  const [showChart, setShowChart] = useState(false);
+  const [error, setError] = useState("");
+  const status = rig.status;
+  const seen = status ? now - status.lastSeenAt < ONLINE_MS : false;
+  const state = !status || !seen ? "offline" : status.state;
+  const dot = state === "mining" ? "dot-ok" : state === "error" ? "dot-danger" : "dot-warn";
+  const label = { mining: "Mining", starting: "Starting", stopped: "Stopped", error: "Error", offline: "Offline" }[state];
+  const accept = status?.sharesTotal ? ((status.sharesGood ?? 0) / status.sharesTotal) * 100 : null;
+
+  async function command(type: "stop" | "start" | "restart") {
+    setError("");
+    try {
+      await sendCommand({ key: accountKey, rigId: rig.id, type });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  return (
+    <div className="card">
+      <div className="row spread" style={{ flexWrap: "wrap", gap: ".75rem" }}>
+        <div>
+          <div className="row" style={{ gap: ".5rem" }}>
+            <span className={`dot ${dot}`} />
+            <strong style={{ fontSize: "1.1rem" }}>{rig.name}</strong>
+            <span className={`badge ${state === "mining" ? "badge-ok" : state === "error" ? "badge-danger" : "badge-warn"}`}>{label}</span>
+            {rig.pending.length ? <span className="badge">Sending: {rig.pending.join(", ")}</span> : null}
+          </div>
+          <div className="faint" style={{ fontSize: ".82rem", marginTop: ".2rem" }}>
+            <Cpu size={12} className="ic" /> {rig.cpu ?? rig.platform} · {rig.platform}
+            {status?.minerVersion ? ` · XMRig ${status.minerVersion.replace(/^v/, "")}` : ""}
+            {status && !seen && status.lastSeenAt ? ` · last seen ${ago(status.lastSeenAt, now)}` : ""}
+          </div>
+        </div>
+        <div className="row" style={{ gap: ".4rem" }}>
+          {state === "mining" || state === "starting" ? (
+            <>
+              <button className="btn btn-ghost btn-sm" type="button" onClick={() => command("restart")}>
+                <RotateCcw size={14} className="ic" /> Restart
+              </button>
+              <button className="btn btn-danger btn-sm" type="button" onClick={() => command("stop")}>
+                <Power size={14} className="ic" /> Stop
+              </button>
+            </>
+          ) : (
+            <button className="btn btn-primary btn-sm" type="button" disabled={state === "offline"} onClick={() => command("start")} title={state === "offline" ? "Start the agent on this computer first" : undefined}>
+              <Play size={14} className="ic" /> Start
+            </button>
+          )}
+          <button
+            className="btn btn-ghost btn-sm"
+            type="button"
+            aria-label="Remove rig"
+            onClick={async () => {
+              if (window.confirm(`Remove "${rig.name}"? Its agent will stop reporting. You can link it again later.`)) {
+                await removeRig({ key: accountKey, rigId: rig.id }).catch((err) => setError(errorText(err)));
+              }
+            }}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      {state === "offline" && !status ? (
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Linked. Run <span className="kbd">node onemining-agent.mjs start</span> on this computer to begin.
+        </p>
+      ) : (
+        <div className="grid grid-4" style={{ marginTop: "1rem", gap: ".75rem" }}>
+          <Item label="Hashrate (1 min)" value={seen ? formatHashrate(status?.hashrate60s ?? status?.hashrate10s) : "—"} />
+          <Item label="Average (15 min)" value={seen && status?.hashrate15m ? formatHashrate(status.hashrate15m) : "—"} />
+          <Item label="Shares accepted" value={status?.sharesTotal ? `${status.sharesGood ?? 0} / ${status.sharesTotal}${accept !== null ? ` (${accept.toFixed(0)}%)` : ""}` : "—"} />
+          <Item label="Uptime" value={seen ? formatDuration(status?.uptimeSec) : "—"} />
+          <Item label="CPU threads" value={status?.threads ? String(status.threads) : "—"} />
+          <Item label="Pool" value={status?.pool ?? "—"} />
+          <Item label="Pool ping" value={status?.pingMs ? `${status.pingMs} ms` : "—"} />
+          <Item label="Huge pages" value={status?.hugePages === undefined ? "—" : status.hugePages ? "On" : "Off"} />
+        </div>
+      )}
+      {status?.message && state === "error" ? <div className="notice notice-danger" style={{ marginTop: ".75rem" }}>{status.message}</div> : null}
+      {error ? <div className="notice notice-danger" style={{ marginTop: ".75rem" }}>{error}</div> : null}
+
+      {status ? (
+        <div style={{ marginTop: ".75rem" }}>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={() => setShowChart((v) => !v)}>
+            {showChart ? "Hide" : "Show"} hashrate history
+          </button>
+          {showChart ? <RigHistory accountKey={accountKey} rigId={rig.id} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RigHistory({ accountKey, rigId }: { accountKey: string; rigId: Id<"rigs"> }) {
+  // Rounded to the minute so the query args stay stable between renders.
+  const [since] = useState(() => Math.floor((Date.now() - 6 * 3600_000) / 60_000) * 60_000);
+  const rows = useQuery(api.mining.rigHistory, { key: accountKey, rigId, since });
+  const values = useMemo(() => (rows ?? []).map((row) => Math.round(row.hashrate)), [rows]);
+  if (rows === undefined) return <p className="muted">Loading…</p>;
+  if (values.length < 2) return <p className="muted">History builds up once a minute while mining.</p>;
+  return (
+    <div style={{ marginTop: ".75rem" }}>
+      <LineChart data={values} label={`rig-${rigId}`} unit=" H/s" />
+      <p className="faint" style={{ fontSize: ".78rem", margin: ".25rem 0 0" }}>
+        Last 6 hours, one point per minute ({values.length} points). Kept for 3 days.
+      </p>
+    </div>
+  );
+}
+
+function AccountKeyCard({ accountKey, onSignOut }: { accountKey: string; onSignOut: () => void }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>
+        <KeyRound size={17} className="ic" /> Account key
+      </h3>
+      <p className="muted">
+        This key is your login. Save it somewhere safe (a password manager) to open this dashboard on another device. Treat it like
+        a password: anyone with it can control your rigs and change your payout address. We can&apos;t recover a lost key.
+      </p>
+      {shown ? <CopyLine text={accountKey} /> : null}
+      <div className="row" style={{ gap: ".5rem" }}>
+        <button className="btn btn-ghost btn-sm" type="button" onClick={() => setShown((v) => !v)}>
+          {shown ? "Hide key" : "Show key"}
+        </button>
+        <button
+          className="btn btn-ghost btn-sm"
+          type="button"
+          onClick={() => {
+            if (window.confirm("Sign out on this device? Make sure you saved your account key first.")) onSignOut();
+          }}
+        >
+          <LogOut size={14} className="ic" /> Sign out
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@onemining/db-convex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OneMining Convex adapter implementing OneMiningDb against convex/onemining.ts. Typechecked scaffold; NOT runtime-verified (no CONVEX_DEPLOYMENT / auth in this environment).",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@onemining/db": "*",
+    "convex": "^1.51.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

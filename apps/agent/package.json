@@ -1,0 +1,10 @@
+{
+  "name": "@onemining/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OneMining desktop agent: runs the official, checksum-verified XMRig and reports to the dashboard.",
+  "bin": { "onemining-agent": "onemining-agent.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "convex": "^1.51.1" }
+}

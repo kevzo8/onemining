@@ -1,0 +1,14 @@
+node_modules
+dist
+.next
+*.tsbuildinfo
+.env
+.env.local
+convex/*.js
+convex/*.d.ts
+convex/*.js.map
+*.log
+.claude/settings.local.json
+# Internal notes, kept local
+REPORT.md
+MINERPICKS-BLOCKERS.md
