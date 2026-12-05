@@ -806,3 +806,5 @@ html[data-theme="light"] .mobile-menu nav a.nav-active { background: rgba(12,23,
 .pool-server { margin-top: .5rem; }
 .pool-server .input { padding-right: 7.5rem; }
 .pool-server > span { font-family: inherit; }
+.notice-warn { border-left-color: var(--warn); background: rgba(255,206,92,.07); color: #f3dfae; }
+html[data-theme="light"] .notice-warn { color: #6b4e00; background: rgba(255,190,40,.12); }

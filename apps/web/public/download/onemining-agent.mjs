@@ -6309,6 +6309,15 @@ var yellow = paint("33");
 var red = paint("31");
 var bold = paint("1");
 var say = (...parts) => console.log(...parts);
+function explainNetError(line, pool) {
+  const host = String(pool).split(":")[0];
+  if (/DNS error/i.test(line)) {
+    return `Can't reach the pool: this network's DNS won't look up ${host}. Your router or internet provider may be blocking mining pools. Fix: set this computer's DNS to 1.1.1.1 or 8.8.8.8, or pick another pool in the dashboard.`;
+  }
+  if (/SSL|TLS/i.test(line)) return `Can't make a secure (TLS) connection to ${pool}. Check the pool address and port in the dashboard.`;
+  if (/login error/i.test(line)) return `The pool ${host} rejected the login. Check your payout address in the dashboard.`;
+  return `Can't connect to the pool ${pool}. Check your internet connection, or the pool address and port in the dashboard.`;
+}
 var fail = (message) => {
   console.error(red(`\u2716 ${message}`));
   process.exit(1);
@@ -6497,6 +6506,11 @@ var Miner = class {
         if (!line.trim()) continue;
         this.lastLines = [...this.lastLines.slice(-19), line];
         say(dim(`  xmrig \u2502 ${line.replace(/^\[[^\]]+\]\s*/, "")}`));
+        if (/new job|accepted|use pool/i.test(line)) {
+          this.netError = null;
+        } else if (/\bnet\b.*(DNS error|connect error|read error|connection refused|timed out|SSL error|TLS error|login error)/i.test(line)) {
+          this.netError = { at: Date.now(), line };
+        }
       }
     };
     child.stdout.on("data", onData);
@@ -6611,6 +6625,17 @@ OneMining agent \xB7 ${settings.rigName}`));
     const s = stats?.summary;
     if (miner.running && s) state = s.paused ? "stopped" : "mining";
     else if (!miner.wanted && state !== "error") state = "stopped";
+    let netProblem;
+    if (state === "mining" && miner.netError && Date.now() - miner.netError.at < 45e3) {
+      state = "starting";
+      netProblem = explainNetError(miner.netError.line, settings.pool);
+      if (netProblem !== miner.lastNetHint) {
+        miner.lastNetHint = netProblem;
+        say(yellow(`\u26A0 ${netProblem}`));
+      }
+    } else if (!miner.netError) {
+      miner.lastNetHint = void 0;
+    }
     const total = s?.hashrate?.total ?? [];
     const cpuBackend = Array.isArray(stats?.backends) ? stats.backends.find((b) => b.type === "cpu") : null;
     const hugePages = Array.isArray(s?.hugepages) ? s.hugepages[0] > 0 && s.hugepages[0] === s.hugepages[1] : typeof s?.hugepages === "boolean" ? s.hugepages : void 0;
@@ -6630,7 +6655,7 @@ OneMining agent \xB7 ${settings.rigName}`));
       uptimeSec: s?.uptime ?? void 0,
       threads: Array.isArray(cpuBackend?.threads) ? cpuBackend.threads.length : void 0,
       hugePages,
-      message: state === "error" ? message : void 0
+      message: state === "error" ? message : netProblem
     };
     for (const key of Object.keys(report)) if (report[key] === null || report[key] === void 0) delete report[key];
     let commands = [];

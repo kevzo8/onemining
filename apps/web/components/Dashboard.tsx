@@ -698,6 +698,8 @@ function RigCard({ accountKey, rig, now }: { accountKey: string; rig: RigRow; no
         </div>
       )}
       {status?.message && state === "error" ? <div className="notice notice-danger" style={{ marginTop: ".75rem" }}>{status.message}</div> : null}
+      {/* e.g. "Can't reach the pool": the agent is running and XMRig keeps retrying. */}
+      {status?.message && state === "starting" ? <div className="notice notice-warn" style={{ marginTop: ".75rem" }}>{status.message}</div> : null}
       {error ? <div className="notice notice-danger" style={{ marginTop: ".75rem" }}>{error}</div> : null}
 
       {status ? (

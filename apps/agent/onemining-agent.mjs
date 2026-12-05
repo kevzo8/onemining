@@ -40,6 +40,17 @@ const yellow = paint("33");
 const red = paint("31");
 const bold = paint("1");
 const say = (...parts) => console.log(...parts);
+/** A plain explanation of an XMRig network error line, for the console and the dashboard. */
+function explainNetError(line, pool) {
+  const host = String(pool).split(":")[0];
+  if (/DNS error/i.test(line)) {
+    return `Can't reach the pool: this network's DNS won't look up ${host}. Your router or internet provider may be blocking mining pools. Fix: set this computer's DNS to 1.1.1.1 or 8.8.8.8, or pick another pool in the dashboard.`;
+  }
+  if (/SSL|TLS/i.test(line)) return `Can't make a secure (TLS) connection to ${pool}. Check the pool address and port in the dashboard.`;
+  if (/login error/i.test(line)) return `The pool ${host} rejected the login. Check your payout address in the dashboard.`;
+  return `Can't connect to the pool ${pool}. Check your internet connection, or the pool address and port in the dashboard.`;
+}
+
 const fail = (message) => {
   console.error(red(`✖ ${message}`));
   process.exit(1);
@@ -261,6 +272,13 @@ class Miner {
         if (!line.trim()) continue;
         this.lastLines = [...this.lastLines.slice(-19), line];
         say(dim(`  xmrig │ ${line.replace(/^\[[^\]]+\]\s*/, "")}`));
+        // Remember pool connection problems; clear them once the pool sends work.
+        // Success lines first: "use pool … TLSv1.3" mentions TLS but means connected.
+        if (/new job|accepted|use pool/i.test(line)) {
+          this.netError = null;
+        } else if (/\bnet\b.*(DNS error|connect error|read error|connection refused|timed out|SSL error|TLS error|login error)/i.test(line)) {
+          this.netError = { at: Date.now(), line };
+        }
       }
     };
     child.stdout.on("data", onData);
@@ -384,6 +402,19 @@ async function start() {
     const s = stats?.summary;
     if (miner.running && s) state = s.paused ? "stopped" : "mining";
     else if (!miner.wanted && state !== "error") state = "stopped";
+    // Running but can't reach the pool: say so instead of "mining 0 H/s". XMRig keeps retrying,
+    // so this clears by itself once the pool is reachable.
+    let netProblem;
+    if (state === "mining" && miner.netError && Date.now() - miner.netError.at < 45_000) {
+      state = "starting";
+      netProblem = explainNetError(miner.netError.line, settings.pool);
+      if (netProblem !== miner.lastNetHint) {
+        miner.lastNetHint = netProblem;
+        say(yellow(`⚠ ${netProblem}`));
+      }
+    } else if (!miner.netError) {
+      miner.lastNetHint = undefined;
+    }
     const total = s?.hashrate?.total ?? [];
     const cpuBackend = Array.isArray(stats?.backends) ? stats.backends.find((b) => b.type === "cpu") : null;
     const hugePages = Array.isArray(s?.hugepages) ? s.hugepages[0] > 0 && s.hugepages[0] === s.hugepages[1] : typeof s?.hugepages === "boolean" ? s.hugepages : undefined;
@@ -403,7 +434,7 @@ async function start() {
       uptimeSec: s?.uptime ?? undefined,
       threads: Array.isArray(cpuBackend?.threads) ? cpuBackend.threads.length : undefined,
       hugePages,
-      message: state === "error" ? message : undefined,
+      message: state === "error" ? message : netProblem,
     };
     for (const key of Object.keys(report)) if (report[key] === null || report[key] === undefined) delete report[key];
 
