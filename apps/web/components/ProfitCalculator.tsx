@@ -5,6 +5,9 @@ import { breakEvenElectricity, dailyProfit, DEFAULT_SETTINGS, revenueOnCoin, typ
 import { BarChart } from "./Charts";
 
 const fmt = (n: number, d = 4) => (Number.isFinite(n) ? n.toFixed(d) : "?");
+// Money with the sign before the dollar: -0.06 becomes "−$0.0600".
+const usd = (n: number) => (Number.isFinite(n) && n < 0 ? "−$" + fmt(-n) : "$" + fmt(n));
+const loss = { color: "var(--danger)" };
 
 export type LiveNetwork = { hashrateHs: number; blockRewardXmr: number; blockTimeSec: number; priceUsd: number | null } | null;
 
@@ -129,8 +132,8 @@ export function ProfitCalculator({ live }: { live: LiveNetwork }) {
             <span className={`badge ${profitable ? "badge-ok" : "badge-danger"}`}>{profitable ? "Profitable" : "Costs more than it earns"}</span>
           </div>
           <div className="grid grid-2">
-            <div><div className="stat-value grad-text">${fmt(result.profit.profit)}</div><div className="stat-label">Profit / day</div></div>
-            <div><div className="stat-value">${fmt(result.monthly)}</div><div className="stat-label">Profit / month</div></div>
+            <div><div className={`stat-value ${profitable ? "grad-text" : ""}`} style={profitable ? undefined : loss}>{usd(result.profit.profit)}</div><div className="stat-label">Profit / day</div></div>
+            <div><div className="stat-value" style={result.monthly < 0 ? loss : undefined}>{usd(result.monthly)}</div><div className="stat-label">Profit / month</div></div>
             <div><div className="stat-value">${fmt(result.profit.income)}</div><div className="stat-label">Revenue / day</div></div>
             <div><div className="stat-value">${fmt(result.profit.electricity)}</div><div className="stat-label">Electricity / day</div></div>
             <div><div className="stat-value">${fmt(result.profit.poolFees)}</div><div className="stat-label">Pool fee / day</div></div>
