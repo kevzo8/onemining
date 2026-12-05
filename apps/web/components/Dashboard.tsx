@@ -1,15 +1,17 @@
 "use client";
 
-import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Gauge, KeyRound, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
+import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Eye, EyeOff, Gauge, KeyRound, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
 import { PairArt } from "./Art";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { LineChart } from "./Charts";
+import { POOLS, poolFor } from "../lib/pools";
 
 const KEY_STORAGE = "onemining.accountKey";
+const HIDE_ADDRESS_STORAGE = "onemining.hideAddress";
 const ONLINE_MS = 30_000;
 const DEFAULT_POWER_W = 65;
 const DEFAULT_PRICE_KWH = 0.07;
@@ -32,6 +34,17 @@ export function formatHashrate(hs?: number | null) {
   if (hs >= 1e6) return `${(hs / 1e6).toFixed(2)} MH/s`;
   if (hs >= 1e3) return `${(hs / 1e3).toFixed(2)} kH/s`;
   return `${Math.round(hs)} H/s`;
+}
+
+/** "about 11 days" / "about 4 months" / "about 1.2 years" for a coin amount at a daily rate. */
+function waitText(amountXmr: number, perDay: number) {
+  if (amountXmr <= 0) return "any time now";
+  if (!perDay) return "—";
+  const days = amountXmr / perDay;
+  if (days < 1.5) return "about a day";
+  if (days < 60) return `about ${Math.round(days)} days`;
+  if (days < 730) return `about ${Math.round(days / 30.4)} months`;
+  return `about ${(days / 365).toFixed(days < 3650 ? 1 : 0)} years`;
 }
 
 function formatDuration(sec?: number | null) {
@@ -154,10 +167,14 @@ type PoolData = {
   network: { difficulty: number; blockRewardXmr: number; height: number; blockTimeSec: number } | null;
   priceUsd: number | null;
   pool:
-    | { name: string; unavailable: true }
+    | { id: string; name: string; unavailable: true; minPayoutXmr: number | null }
     | {
+        id: string;
         name: string;
         unavailable?: undefined;
+        payoutThresholdXmr: number | null;
+        minPayoutXmr: number | null;
+        feePercent: number | null;
         hashrate: number;
         lastShareAt: number | null;
         validShares: number;
@@ -198,6 +215,9 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
 
   const online = data.rigs.filter((rig) => rig.status && rig.status.state === "mining" && now - rig.status.lastSeenAt < ONLINE_MS);
   const totalHs = online.reduce((sum, rig) => sum + (rig.status?.hashrate60s ?? rig.status?.hashrate10s ?? 0), 0);
+  const net = poolData?.network;
+  // Expected coins/day = your share of network hashrate × blocks per day × reward. Before pool fees.
+  const xmrPerDay = net && totalHs ? (totalHs * 86400 * net.blockRewardXmr) / net.difficulty : 0;
   const good = data.rigs.reduce((sum, rig) => sum + (rig.status?.sharesGood ?? 0), 0);
   const total = data.rigs.reduce((sum, rig) => sum + (rig.status?.sharesTotal ?? 0), 0);
 
@@ -217,8 +237,8 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
       <Onboarding hasAddress={Boolean(data.payoutAddress)} hasRig={data.rigs.length > 0} seen={data.rigs.some((rig) => rig.status !== null)} mining={online.length > 0} />
 
       <div className="grid grid-2" style={{ alignItems: "start" }}>
-        <Settings accountKey={accountKey} payoutAddress={data.payoutAddress} pool={data.pool} threadsHint={data.threadsHint} />
-        <Earnings totalHs={totalHs} poolData={poolData} now={now} />
+        <Settings accountKey={accountKey} payoutAddress={data.payoutAddress} pool={data.pool} threadsHint={data.threadsHint} xmrPerDay={xmrPerDay} />
+        <Earnings totalHs={totalHs} xmrPerDay={xmrPerDay} poolData={poolData} now={now} />
       </div>
 
       <section>
@@ -283,12 +303,32 @@ function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: s
   );
 }
 
-function Settings({ accountKey, payoutAddress, pool, threadsHint }: { accountKey: string; payoutAddress: string | null; pool: string; threadsHint: number }) {
+function Settings({ accountKey, payoutAddress, pool, threadsHint, xmrPerDay }: { accountKey: string; payoutAddress: string | null; pool: string; threadsHint: number; xmrPerDay: number }) {
   const update = useMutation(api.mining.updateSettings);
   const [address, setAddress] = useState(payoutAddress ?? "");
+  // Hidden by default so dashboard screenshots are safe to share. Remembered in this browser.
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    try {
+      setHidden(localStorage.getItem(HIDE_ADDRESS_STORAGE) !== "0");
+    } catch {}
+  }, []);
+  const toggleHidden = () => {
+    const next = !hidden;
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDE_ADDRESS_STORAGE, next ? "1" : "0");
+    } catch {}
+  };
+  // Nothing to hide until an address is saved; while editing a changed address, keep it visible.
+  const masked = hidden && Boolean(payoutAddress) && address === payoutAddress;
   const [poolUrl, setPoolUrl] = useState(pool);
   const [threads, setThreads] = useState(threadsHint);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  // The box is the source of truth: tapping a pool fills it, and typing anything else selects "Other pool".
+  const chosen = poolFor(poolUrl);
+  const custom = chosen === null;
+  const poolInput = useRef<HTMLInputElement>(null);
   const dirty = address !== (payoutAddress ?? "") || poolUrl !== pool || threads !== threadsHint;
 
   async function save() {
@@ -307,17 +347,90 @@ function Settings({ accountKey, payoutAddress, pool, threadsHint }: { accountKey
         <Wallet size={17} className="ic" /> Payout and mining settings
       </h3>
       <div className="field">
-        <label>Monero (XMR) payout address</label>
-        <input className="input mono" value={address} onChange={(e) => setAddress(e.target.value.trim())} placeholder="4… or 8… (95 characters)" />
+        <div className="row spread" style={{ gap: ".5rem" }}>
+          <label htmlFor="payout-address">Monero (XMR) payout address</label>
+          {payoutAddress ? (
+            <button type="button" className="btn btn-ghost btn-sm reveal-btn" onClick={toggleHidden} aria-pressed={!hidden} aria-label={hidden ? "Show payout address" : "Hide payout address"}>
+              {hidden ? <Eye size={14} className="ic" /> : <EyeOff size={14} className="ic" />} {hidden ? "Show" : "Hide"}
+            </button>
+          ) : null}
+        </div>
+        {masked ? (
+          <div className="input mono address-masked" aria-label="Payout address (hidden)">
+            {"•".repeat(24)} <span className="faint">hidden · tap Show to see or edit</span>
+          </div>
+        ) : (
+          <input id="payout-address" className="input mono" value={address} onChange={(e) => setAddress(e.target.value.trim())} placeholder="4… or 8… (95 characters)" />
+        )}
         <p className="faint" style={{ fontSize: ".8rem", margin: ".35rem 0 0" }}>
           Your public receiving address from your own wallet (e.g. Cake Wallet, Feather). Never a seed phrase or private key.
         </p>
       </div>
       <div className="field">
-        <label>Pool</label>
-        <input className="input mono" value={poolUrl} onChange={(e) => setPoolUrl(e.target.value.trim())} />
-        <p className="faint" style={{ fontSize: ".8rem", margin: ".35rem 0 0" }}>
-          SupportXMR (default) shows your pool balance here. Port 443 uses TLS.
+        <label id="pool-label">Pool</label>
+        <div className="pool-picks" role="radiogroup" aria-labelledby="pool-label">
+          {POOLS.map((p) => {
+            const on = chosen?.id === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className={`pool-pick ${on ? "on" : ""}`}
+                onClick={() => setPoolUrl(p.url)}
+              >
+                <span className="pool-pick-head">
+                  <strong>{p.name}</strong>
+                  {on ? <CheckCircle2 size={16} className="ok" /> : null}
+                </span>
+                <span className="pool-pick-min">
+                  Lowest payout <b>{p.minPayoutXmr} XMR</b>
+                </span>
+                <small>{xmrPerDay ? `First payout ${waitText(p.minPayoutXmr, xmrPerDay)} at your speed` : p.bestFor}</small>
+                <small className="faint">{p.feeText}</small>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={custom}
+            className={`pool-pick pool-pick-custom ${custom ? "on" : ""}`}
+            onClick={() => {
+              poolInput.current?.focus();
+              poolInput.current?.select();
+            }}
+          >
+            <strong>Other pool</strong>
+            <small className="faint">Type its host:port below</small>
+          </button>
+        </div>
+        <div className="affix pool-server">
+          <input
+            ref={poolInput}
+            className="input mono"
+            value={poolUrl}
+            onChange={(e) => setPoolUrl(e.target.value.trim())}
+            placeholder="pool.example.com:443"
+            aria-label="Pool server (host:port)"
+            spellCheck={false}
+          />
+          <span>{chosen ? chosen.name : "custom"}</span>
+        </div>
+        <p className="faint" style={{ fontSize: ".8rem", margin: ".45rem 0 0" }}>
+          {chosen ? (
+            <>
+              After saving, your rigs switch within about 10 seconds. To be paid at the lowest amount, {chosen.thresholdHow.charAt(0).toLowerCase() + chosen.thresholdHow.slice(1)}{" "}
+              <a href={chosen.site} target="_blank" rel="noreferrer noopener">
+                Open {chosen.name}
+              </a>
+              . Coins already pending at another pool stay there until they reach that pool&apos;s minimum.{" "}
+              <a href="/pools">Compare the pools</a>
+            </>
+          ) : (
+            "Any Monero pool that takes your wallet address as the login. Port 443 usually means TLS. Pool balance only shows for the two pools above."
+          )}
         </p>
       </div>
       <div className="field">
@@ -337,13 +450,11 @@ function Settings({ accountKey, payoutAddress, pool, threadsHint }: { accountKey
   );
 }
 
-function Earnings({ totalHs, poolData, now }: { totalHs: number; poolData: PoolData | null; now: number }) {
+function Earnings({ totalHs, xmrPerDay, poolData, now }: { totalHs: number; xmrPerDay: number; poolData: PoolData | null; now: number }) {
   const [watts, setWatts] = useState(DEFAULT_POWER_W);
   const [priceKwh, setPriceKwh] = useState(DEFAULT_PRICE_KWH);
   const net = poolData?.network;
   const price = poolData?.priceUsd ?? null;
-  // Expected coins/day = your share of network hashrate × blocks per day × reward. Before the 0.6% pool fee.
-  const xmrPerDay = net && totalHs ? (totalHs * 86400 * net.blockRewardXmr) / net.difficulty : 0;
   const incomeUsd = price ? xmrPerDay * price : null;
   const powerUsd = totalHs ? (watts / 1000) * 24 * priceKwh : 0;
   const pool = poolData?.pool;
@@ -357,12 +468,26 @@ function Earnings({ totalHs, poolData, now }: { totalHs: number; poolData: PoolD
           <Item label="Paid to you" value={xmr(pool.paidXmr)} />
           <Item label="Pool sees" value={formatHashrate(pool.hashrate)} />
           <Item label="Last share" value={pool.lastShareAt ? ago(pool.lastShareAt, now) : "—"} />
+          <Item label="Pays out at" value={pool.payoutThresholdXmr ? xmr(pool.payoutThresholdXmr) : "—"} />
+          <Item
+            label="Next payout"
+            value={pool.payoutThresholdXmr && xmrPerDay ? waitText(pool.payoutThresholdXmr - pool.pendingXmr, xmrPerDay) : "—"}
+          />
         </dl>
       ) : pool?.unavailable ? (
-        <p className="muted">SupportXMR has no record for this address yet. It appears after the first accepted share.</p>
+        <p className="muted">{pool.name} has no record for this address yet. It appears after the first accepted share there.</p>
       ) : (
-        <p className="muted">Pool balance is shown for SupportXMR. For other pools, check the pool&apos;s own site.</p>
+        <p className="muted">Pool balance shows for SupportXMR and MoneroOcean. For other pools, check the pool&apos;s own site.</p>
       )}
+      {pool && !pool.unavailable && pool.minPayoutXmr && pool.payoutThresholdXmr && pool.payoutThresholdXmr > pool.minPayoutXmr ? (
+        <p className="faint" style={{ fontSize: ".8rem", margin: "-.4rem 0 .9rem" }}>
+          {pool.name} can pay from {xmr(pool.minPayoutXmr)} ({xmrPerDay ? waitText(pool.minPayoutXmr, xmrPerDay) : "sooner"}). Lower it in Settings on{" "}
+          <a href={pool.statsUrl} target="_blank" rel="noreferrer noopener">
+            {pool.name}&apos;s site
+          </a>
+          .
+        </p>
+      ) : null}
 
       <div className="hr" />
       <p className="muted" style={{ marginBottom: ".5rem" }}>
@@ -386,7 +511,7 @@ function Earnings({ totalHs, poolData, now }: { totalHs: number; poolData: PoolD
       </div>
       <p className="faint" style={{ fontSize: ".78rem", marginTop: ".75rem", marginBottom: 0 }}>
         Uses Monero&apos;s live difficulty{net ? ` (${(net.difficulty / 1e9).toFixed(1)} G)` : ""} and block reward
-        {net ? ` (${net.blockRewardXmr.toFixed(3)} XMR)` : ""}, XMR at {price ? `$${price.toFixed(2)}` : "—"} (CoinGecko). Before pool fee
+        {net ? ` (${net.blockRewardXmr.toFixed(3)} XMR)` : ""}, XMR at {price ? `$${price.toFixed(2)}` : "—"} (CoinGecko). Payout timing assumes this speed keeps up. Before pool fees
         and XMRig&apos;s 1% donation. An estimate, not income; not investment advice.
       </p>
     </div>
@@ -592,11 +717,12 @@ function RigHistory({ accountKey, rigId }: { accountKey: string; rigId: Id<"rigs
   const [since] = useState(() => Math.floor((Date.now() - 6 * 3600_000) / 60_000) * 60_000);
   const rows = useQuery(api.mining.rigHistory, { key: accountKey, rigId, since });
   const values = useMemo(() => (rows ?? []).map((row) => Math.round(row.hashrate)), [rows]);
+  const times = useMemo(() => (rows ?? []).map((row) => row.at), [rows]);
   if (rows === undefined) return <p className="muted">Loading…</p>;
   if (values.length < 2) return <p className="muted">History builds up once a minute while mining.</p>;
   return (
     <div style={{ marginTop: ".75rem" }}>
-      <LineChart data={values} label={`rig-${rigId}`} unit=" H/s" />
+      <LineChart data={values} times={times} label={`rig-${rigId}`} unit=" H/s" />
       <p className="faint" style={{ fontSize: ".78rem", margin: ".25rem 0 0" }}>
         Last 6 hours, one point per minute ({values.length} points). Kept for 3 days.
       </p>

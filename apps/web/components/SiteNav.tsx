@@ -2,12 +2,7 @@ import { Menu } from "lucide-react";
 import { BRAND } from "../app/brand";
 import { LogoMark } from "./LogoMark";
 import { ThemeToggle } from "./ThemeToggle";
-
-const LINKS = [
-  { href: "/start-mining", label: "How to mine" },
-  { href: "/profit", label: "Calculator" },
-  { href: "/learn", label: "Learn" },
-];
+import { NavLinks } from "./NavLinks";
 
 export function SiteNav() {
   return (
@@ -19,11 +14,7 @@ export function SiteNav() {
         </a>
         <div className="row" style={{ gap: ".5rem", flexWrap: "nowrap" }}>
           <nav className="nav-links" aria-label="Primary">
-            {LINKS.map((link) => (
-              <a key={link.href} href={link.href}>
-                {link.label}
-              </a>
-            ))}
+            <NavLinks />
             <a
               className="btn btn-sm nav-cta"
               href="/dashboard"
@@ -38,11 +29,7 @@ export function SiteNav() {
               <Menu size={18} />
             </summary>
             <nav aria-label="Mobile">
-              {LINKS.map((link) => (
-                <a key={link.href} href={link.href}>
-                  {link.label}
-                </a>
-              ))}
+              <NavLinks />
               <a
                 href="/dashboard"
                 className="btn btn-primary btn-sm"

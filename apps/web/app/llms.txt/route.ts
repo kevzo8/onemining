@@ -19,6 +19,7 @@ the user's own wallet; ${SITE.name} never holds coins and never asks for seed ph
 - [How to mine Monero, step by step](${absoluteUrl("/start-mining")}): 7 illustrated steps for Windows, macOS and Linux, about 10 minutes.
 - [Monero mining calculator](${absoluteUrl("/profit")}): profit per day from live network difficulty, block reward and XMR price, minus pool fee and electricity. Includes a plain-English explanation of hashrate, watts and $/kWh.
 - [Crypto mining explained simply](${absoluteUrl("/learn")}): what mining is, pools, wallets, whether it pays, safety rules and a glossary.
+- [Pools and payouts](${absoluteUrl("/pools")}): SupportXMR vs MoneroOcean side by side (fees, minimum payouts, payout fees, pool size), pros and cons, and the wait until a first payout.
 - [Dashboard](${absoluteUrl("/dashboard")}): live hashrate, shares, pool balance and remote stop/start for each linked computer.
 
 ## Facts worth knowing
@@ -27,7 +28,7 @@ the user's own wallet; ${SITE.name} never holds coins and never asks for seed ph
 - Expected coins per day = (your hashrate ÷ network hashrate) × 720 × block reward.
 - A typical laptop does roughly 2,000–3,000 H/s. At normal home electricity prices it usually earns less than the electricity it uses; the calculator shows the exact figure for given inputs.
 - Electricity cost per day = watts × 24 ÷ 1000 × price per kWh.
-- The default pool (SupportXMR) charges about 0.6%; XMRig keeps a 1% developer donation.
+- The default pool (SupportXMR) charges about 0.6% and pays from 0.1 XMR at the lowest. MoneroOcean, the one-click alternative, charges 0% and pays from 0.003 XMR, but small payouts pay the network fee (up to 0.0004 XMR). XMRig keeps a 1% developer donation.
 - XMRig is downloaded from its official GitHub releases and used only if its SHA-256 matches the published checksums.
 - Windows Defender often quarantines genuine XMRig because malware hides miners. ${SITE.name} never changes antivirus settings; the guide explains how a user can exclude one folder if they choose to.
 - Phones cannot mine profitably; they are used to watch and control the computers that mine.

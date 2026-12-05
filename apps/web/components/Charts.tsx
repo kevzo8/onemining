@@ -26,24 +26,45 @@ function fmtTick(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
+// Round clock times (every 5/10/15/30/60/120 min) that fit about 6 labels in the range.
+function timeTicks(from: number, to: number): number[] {
+  const steps = [5, 10, 15, 30, 60, 120, 240, 360].map((m) => m * 60_000);
+  const step = steps.find((st) => (to - from) / st <= 6) ?? steps[steps.length - 1];
+  const out: number[] = [];
+  for (let t = Math.ceil(from / step) * step; t <= to; t += step) out.push(t);
+  return out;
+}
+
+function fmtTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 export function LineChart({
   data,
   label,
   unit = "",
   color = "var(--accent)",
   area = true,
+  times,
 }: {
   data: number[];
   label: string;
   unit?: string;
   color?: string;
   area?: boolean;
+  /** Optional timestamps (ms), one per value: places points by time and draws a time axis. */
+  times?: number[];
 }) {
-  const pad = DEF_PAD;
+  // Room on the left for labels like "3.4k H/s", and below for the time axis.
+  const pad = { ...DEF_PAD, l: unit.length > 2 ? 62 : DEF_PAD.l, b: times ? 30 : DEF_PAD.b };
   const s = scale(data, pad, W, H);
-  const line = data.map((v, i) => `${i === 0 ? "M" : "L"}${s.x(i).toFixed(1)},${s.y(v).toFixed(1)}`).join(" ");
+  const t0 = times?.[0] ?? 0;
+  const tSpan = times ? times[times.length - 1] - t0 || 1 : 1;
+  const xAt = (i: number) => (times ? pad.l + ((times[i] - t0) / tSpan) * s.innerW : s.x(i));
+  const xTicks = times ? timeTicks(t0, t0 + tSpan) : [];
+  const line = data.map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${s.y(v).toFixed(1)}`).join(" ");
   const baseY = (H - pad.b).toFixed(1);
-  const fillPath = `${line} L${s.x(data.length - 1).toFixed(1)},${baseY} L${s.x(0).toFixed(1)},${baseY} Z`;
+  const fillPath = `${line} L${xAt(data.length - 1).toFixed(1)},${baseY} L${xAt(0).toFixed(1)},${baseY} Z`;
   const gridY = [0, 0.25, 0.5, 0.75, 1].map((f) => pad.t + f * s.innerH);
   const ticks = [s.max, s.min + (s.max - s.min) * 0.5, s.min];
   const gid = `lc-${label.replace(/\W+/g, "")}`;
@@ -60,12 +81,26 @@ export function LineChart({
         <line key={i} x1={pad.l} y1={gy} x2={W - pad.r} y2={gy} stroke="var(--border)" strokeWidth="1" />
       ))}
       {ticks.map((t, i) => (
-        <text key={i} x={pad.l - 6} y={gridY[i] + 3} textAnchor="end" className="chart-tick">{fmtTick(t)}{unit}</text>
+        <text key={i} x={pad.l - 6} y={s.y(t) + 3} textAnchor="end" className="chart-tick">{fmtTick(t)}{unit}</text>
       ))}
+      {times && (
+        <g>
+          <line x1={pad.l} y1={H - pad.b} x2={W - pad.r} y2={H - pad.b} stroke="var(--muted, #8aa0ad)" strokeOpacity="0.6" strokeWidth="1" />
+          {xTicks.map((t) => {
+            const x = pad.l + ((t - t0) / tSpan) * s.innerW;
+            return (
+              <g key={t}>
+                <line x1={x} y1={H - pad.b} x2={x} y2={H - pad.b + 4} stroke="var(--muted, #8aa0ad)" strokeOpacity="0.6" />
+                <text x={x} y={H - pad.b + 17} textAnchor="middle" className="chart-tick">{fmtTime(t)}</text>
+              </g>
+            );
+          })}
+        </g>
+      )}
       {area && <path d={fillPath} fill={`url(#${gid})`} stroke="none" />}
       <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {data.map((v, i) => (
-        <circle key={i} cx={s.x(i)} cy={s.y(v)} r={i === data.length - 1 ? 3.5 : 0} fill={color} />
+        <circle key={i} cx={xAt(i)} cy={s.y(v)} r={i === data.length - 1 ? 3.5 : 0} fill={color} />
       ))}
     </svg>
   );

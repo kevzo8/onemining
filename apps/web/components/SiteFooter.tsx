@@ -26,6 +26,7 @@ export function SiteFooter() {
             <a href="/learn">Mining basics</a>
             <a href="/learn#glossary">Glossary</a>
             <a href="/map">How it works</a>
+            <a href="/pools">Pools &amp; payouts</a>
           </div>
           <div>
             <h4>Find miners</h4>

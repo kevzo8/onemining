@@ -1,8 +1,9 @@
 // Real numbers for the dashboard: Monero network (difficulty, block reward), XMR price,
-// and — for SupportXMR users — the pool's own record for the payout address.
+// and, for the pools in lib/pools.ts (SupportXMR, MoneroOcean), the pool's own record for the payout address.
 // Server-side so the browser doesn't call third parties directly; cached for 60 s.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { poolFor } from "../../../lib/pools";
 
 const MONERO_ADDRESS = /^[48][1-9A-HJ-NP-Za-km-z]{94}$/;
 const ATOMIC = 1e12;
@@ -21,38 +22,53 @@ type NetworkStats = { difficulty: number; value: number; height: number; ts: num
 type MinerStats = { hash: number; lastHash: number; totalHashes: number; validShares: number; invalidShares: number; amtPaid: number; amtDue: number };
 type Payment = { pt: number; ts: number; amount: number; txnHash: string };
 
+type PoolConfig = { pplns_fee?: number; min_wallet_payout?: number; manual_wallet?: number; payout_policy?: { minimumThreshold?: number; defaultThreshold?: number; feeFormula?: { maxFee?: number; zeroFeeThreshold?: number } } };
+
 export async function GET(req: NextRequest) {
   const address = req.nextUrl.searchParams.get("address") ?? "";
-  const pool = (req.nextUrl.searchParams.get("pool") ?? "").toLowerCase();
-  const isSupportXmr = pool.includes("supportxmr.com");
+  const preset = poolFor(req.nextUrl.searchParams.get("pool") ?? "");
   const valid = MONERO_ADDRESS.test(address);
+  const ask = <T,>(path: string) => (valid && preset ? getJson<T>(`${preset.api}${path}`) : Promise.resolve(null));
 
-  const [network, price, miner, payments] = await Promise.all([
+  const [network, price, miner, payments, user, config] = await Promise.all([
     getJson<NetworkStats>(`${SUPPORTXMR}/network/stats`),
     getJson<{ monero?: { usd?: number } }>("https://api.coingecko.com/api/v3/simple/price?ids=monero&vs_currencies=usd"),
-    valid && isSupportXmr ? getJson<MinerStats>(`${SUPPORTXMR}/miner/${address}/stats`) : Promise.resolve(null),
-    valid && isSupportXmr ? getJson<Payment[]>(`${SUPPORTXMR}/miner/${address}/payments?limit=10`) : Promise.resolve(null),
+    ask<MinerStats>(`/miner/${address}/stats`),
+    ask<Payment[]>(`/miner/${address}/payments?limit=10`),
+    ask<{ payout_threshold?: number }>(`/user/${address}`),
+    preset ? getJson<PoolConfig>(`${preset.api}/config`) : Promise.resolve(null),
   ]);
+
+  // Lowest payout the pool lets you choose: MoneroOcean publishes it in payout_policy,
+  // SupportXMR as manual_wallet (atomic units).
+  const minPayoutXmr = config?.payout_policy?.minimumThreshold ?? (config?.manual_wallet ? config.manual_wallet / ATOMIC : preset?.minPayoutXmr ?? null);
 
   return NextResponse.json({
     network: network
       ? { difficulty: network.difficulty, blockRewardXmr: network.value / ATOMIC, height: network.height, blockTimeSec: 120 }
       : null,
     priceUsd: price?.monero?.usd ?? null,
-    pool: isSupportXmr
+    pool: preset
       ? miner
         ? {
-            name: "SupportXMR",
+            id: preset.id,
+            name: preset.name,
             hashrate: miner.hash ?? 0,
             lastShareAt: miner.lastHash ? miner.lastHash * 1000 : null,
             validShares: miner.validShares ?? 0,
             invalidShares: miner.invalidShares ?? 0,
             pendingXmr: (miner.amtDue ?? 0) / ATOMIC,
             paidXmr: (miner.amtPaid ?? 0) / ATOMIC,
+            // The address's own setting, else the pool's default for addresses that never set one.
+            payoutThresholdXmr: user?.payout_threshold
+              ? user.payout_threshold / ATOMIC
+              : (config?.payout_policy?.defaultThreshold ?? (config?.min_wallet_payout ? config.min_wallet_payout / ATOMIC : null)),
+            minPayoutXmr,
+            feePercent: config?.pplns_fee ?? null,
             payments: (payments ?? []).slice(0, 10).map((p) => ({ at: p.ts * 1000, xmr: p.amount / ATOMIC, tx: p.txnHash })),
-            statsUrl: `https://www.supportxmr.com/#/dashboard?address=${address}`,
+            statsUrl: preset.site,
           }
-        : { name: "SupportXMR", unavailable: true }
+        : { id: preset.id, name: preset.name, unavailable: true, minPayoutXmr }
       : null,
     fetchedAt: Date.now(),
   });

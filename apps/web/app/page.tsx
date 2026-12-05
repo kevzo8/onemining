@@ -50,12 +50,17 @@ const FAQ = [
     a: "Straight from the mining pool to your own Monero wallet. OneMining never holds your coins and never asks for your seed phrase or private keys.",
   },
   {
+    q: "When do I actually get paid?",
+    a: "When your balance at the pool reaches its payout amount. On SupportXMR the lowest is 0.1 XMR, which takes a typical laptop more than a year. On MoneroOcean it's 0.003 XMR, about two weeks. You can switch with one tap in your dashboard.",
+    link: { href: "/pools", label: "Compare the pools and see your wait" },
+  },
+  {
     q: "Can I mine on my phone?",
     a: "No. Phones are far too slow, overheat, and app stores don't allow it. Use your phone to watch and control the computers that mine.",
   },
   {
     q: "What does it cost?",
-    a: "OneMining is free. The pool keeps a small fee (0.6% on SupportXMR) and XMRig keeps its standard 1% developer donation. Both are shown up front.",
+    a: "OneMining is free. The pool keeps a small fee (0.6% on SupportXMR, 0% on MoneroOcean, which charges a network fee on small payouts instead) and XMRig keeps its standard 1% developer donation. All shown up front.",
   },
 ];
 
@@ -294,7 +299,15 @@ export default async function Home() {
             {FAQ.map((item) => (
               <details key={item.q}>
                 <summary>{item.q}</summary>
-                <div>{item.a}</div>
+                <div>
+                  {item.a}
+                  {"link" in item && item.link ? (
+                    <>
+                      {" "}
+                      <a href={item.link.href}>{item.link.label} →</a>
+                    </>
+                  ) : null}
+                </div>
               </details>
             ))}
           </div>

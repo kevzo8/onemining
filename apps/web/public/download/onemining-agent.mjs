@@ -6471,6 +6471,9 @@ var Miner = class {
       pools: [
         {
           url: settings.pool,
+          // Monero's own algorithm only. Algo-switching pools (MoneroOcean) then always send Monero
+          // jobs, so hashrate stays comparable and you're mining what the dashboard says.
+          algo: "rx/0",
           user: settings.payoutAddress,
           pass: settings.rigName.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 32) || "onemining",
           tls: settings.pool.endsWith(":443") || settings.pool.endsWith(":9000"),

@@ -27,8 +27,9 @@ wallet**, and gives you a live dashboard to see and control every computer you m
 
 1. **The agent** is one small file you run on your computer. It downloads the official XMRig,
    checks its SHA-256 fingerprint against the published list, and starts mining.
-2. **The pool** (SupportXMR by default) groups miners together and pays out to **your wallet
-   address**. Your coins never pass through OneMining.
+2. **The pool** (SupportXMR by default, or MoneroOcean in one tap) groups miners together and pays
+   out to **your wallet address**. Your coins never pass through OneMining. Which pool to pick, and
+   why MoneroOcean pays small computers much sooner: [docs/POOLS.md](docs/POOLS.md).
 3. **The dashboard** shows what each computer is doing, live, and lets you stop, start or restart
    them from anywhere.
 
@@ -155,7 +156,8 @@ On Windows PowerShell, set the variable first with
 
 - **Monero network** (difficulty, block reward, height): SupportXMR's public API
 - **XMR price:** CoinGecko
-- **Pool balance and payments:** SupportXMR, looked up by your public address
+- **Pool balance, payout threshold and payments:** SupportXMR or MoneroOcean (whichever you picked),
+  looked up by your public address
 
 ## Project status
 

@@ -240,6 +240,9 @@ export function ProfitCalculator({ live }: { live: LiveNetwork }) {
             <p className="muted" style={{ margin: ".25rem 0 0", fontSize: ".88rem" }}>
               The step-by-step guide gets your computer mining in about 10 minutes. Stop anytime.
             </p>
+            <a href="/pools" style={{ fontSize: ".82rem", fontWeight: 600 }}>
+              When would I get paid? Compare pools →
+            </a>
           </div>
           <a className="btn btn-primary btn-sm" href="/start-mining">
             Start mining <ArrowRight size={14} />

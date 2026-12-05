@@ -28,6 +28,7 @@ const PAGES = [
   { icon: Calculator, name: "Calculator", href: "/profit", what: "What your computer would earn, explained simply" },
   { icon: LayoutDashboard, name: "Dashboard", href: "/dashboard", what: "Your computers, live, with stop and start" },
   { icon: BookOpen, name: "Learn", href: "/learn", what: "Mining basics, safety rules and a glossary" },
+  { icon: Wallet, name: "Pools & payouts", href: "/pools", what: "SupportXMR vs MoneroOcean, fees and payout waits" },
 ];
 
 export default function MapPage() {
