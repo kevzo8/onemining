@@ -3,7 +3,7 @@
 import { Component, Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Eye, EyeOff, Gauge, Home, KeyRound, LayoutDashboard, Settings as SettingsIcon, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
+import { Activity, CheckCircle2, Coins, Copy, Cpu, Download, Eye, EyeOff, Gauge, Home, Moon, KeyRound, LayoutDashboard, Settings as SettingsIcon, LogOut, Play, Plus, Power, RotateCcw, Save, Server, Trash2, Wallet } from "lucide-react";
 import { PairArt } from "./Art";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
@@ -243,12 +243,6 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
         </div>
       ) : (
         <div className="stack" style={{ gap: "1rem" }}>
-          {/* Always-visible reminder of what keeps a rig reachable from the phone. */}
-          <div className="notice keep-hint">
-            <b>To keep mining while you&apos;re away:</b> leave the computer on and plugged in, with sleep turned off, and the terminal
-            window running the agent open (minimise it, don&apos;t close it). Your phone can stop and start rigs, but can&apos;t wake a
-            sleeping computer. <a href="/start-mining#keep-mining">Checklist and sleep settings →</a>
-          </div>
           {data.rigs.map((rig) => (
             <RigCard key={rig.id} accountKey={accountKey} rig={rig} now={now} />
           ))}
@@ -263,7 +257,10 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
         <Settings accountKey={accountKey} payoutAddress={data.payoutAddress} pool={data.pool} threadsHint={data.threadsHint} xmrPerDay={xmrPerDay} poolData={poolData} netProblem={netProblem} />
       </section>
       <section id="payouts" className="dash-section dash-payouts">
-        <Earnings totalHs={totalHs} xmrPerDay={xmrPerDay} poolData={poolData} now={now} />
+        <div className="stack" style={{ gap: "1rem" }}>
+          <Earnings totalHs={totalHs} xmrPerDay={xmrPerDay} poolData={poolData} now={now} />
+          <AccountKeyCard accountKey={accountKey} onSignOut={onSignOut} />
+        </div>
       </section>
     </div>
   );
@@ -299,7 +296,17 @@ function Signed({ accountKey, onSignOut }: { accountKey: string; onSignOut: () =
         <Fragment key={key as string}>{node}</Fragment>
       ))}
 
-      <AccountKeyCard accountKey={accountKey} onSignOut={onSignOut} />
+      {/* A calm reminder at the bottom of what keeps a rig reachable from the phone. */}
+      {data.rigs.length ? (
+        <p className="dash-keep-note">
+          <Moon size={15} className="ic" aria-hidden="true" />
+          <span>
+            <b>Mining while you&apos;re away?</b> Keep the computer on, plugged in and awake, with the terminal window running the agent
+            minimised (not closed). Your phone can stop and start rigs, but can&apos;t wake a sleeping computer.{" "}
+            <a href="/start-mining#keep-mining">Walk-away checklist →</a>
+          </span>
+        </p>
+      ) : null}
       <DashTabs />
     </div>
   );
@@ -975,13 +982,12 @@ function RigHistory({ accountKey, rigId }: { accountKey: string; rigId: Id<"rigs
 function AccountKeyCard({ accountKey, onSignOut }: { accountKey: string; onSignOut: () => void }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="card">
-      <h3 style={{ marginTop: 0 }}>
-        <KeyRound size={17} className="ic" /> Account key
-      </h3>
-      <p className="muted">
-        This key is your login. Save it somewhere safe (a password manager) to open this dashboard on another device. Treat it like
-        a password: anyone with it can control your rigs and change your payout address. We can&apos;t recover a lost key.
+    <div className="card account-key-card">
+      <strong className="row" style={{ gap: ".4rem" }}>
+        <KeyRound size={15} className="ic" /> Account key
+      </strong>
+      <p className="faint">
+        Your login on other devices. Keep it secret like a password and save it in a password manager; we can&apos;t recover it.
       </p>
       {shown ? <CopyLine text={accountKey} /> : null}
       <div className="row" style={{ gap: ".5rem" }}>
