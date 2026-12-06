@@ -541,6 +541,11 @@ html[data-theme="light"] .btn-ghost { background: rgba(255,255,255,.7); }
 html[data-theme="light"] :is(.mini-stats > div, .stepper > div) { background: rgba(12,23,18,.025); }
 html[data-theme="light"] .progress { background: rgba(12,23,18,.08); }
 html[data-theme="light"] .guide-num { background: #fff; }
+html[data-theme="light"] .cta-band {
+  border-color: rgba(58,125,0,.22);
+  background: radial-gradient(80% 120% at 50% 0%, rgba(185,255,102,.32), transparent 62%), linear-gradient(180deg, #ffffff, #eef4ec);
+  box-shadow: 0 24px 60px -36px rgba(20,40,30,.35);
+}
 html[data-theme="light"] .grad-text { background: linear-gradient(135deg, #3a7d00 0%, #0b8f62 100%); -webkit-background-clip: text; background-clip: text; }
 html[data-theme="light"] .phone-frame { box-shadow: 0 40px 80px -30px rgba(20,40,30,.45), 0 0 0 1px rgba(0,0,0,.06); }
 html[data-theme="light"] .mock-window { box-shadow: 0 40px 80px -30px rgba(20,40,30,.45), 0 0 0 1px rgba(0,0,0,.06); }
@@ -709,7 +714,7 @@ html[data-theme="light"] .basics-icon { background: rgba(58,125,0,.08); border-c
 .journey-step p { margin: 0; color: var(--muted); font-size: .92rem; }
 .journey-top { display: flex; align-items: center; justify-content: space-between; }
 .journey-icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: 13px; display: grid; place-items: center; color: var(--accent); background: rgba(185,255,102,.1); border: 1px solid rgba(185,255,102,.2); }
-.journey-num { font-family: var(--font-display, sans-serif); font-weight: 800; font-size: 2rem; line-height: 1; color: var(--stroke-strong); }
+.journey-num { font-family: var(--font-display, sans-serif); font-weight: 800; font-size: 2rem; line-height: 1; color: var(--accent); opacity: .7; }
 .journey-step.is-cost .journey-icon { color: var(--danger); background: rgba(255,122,122,.08); border-color: rgba(255,122,122,.22); }
 .journey-step:not(:nth-child(3n))::after { content: "→"; position: absolute; right: -.85rem; top: 50%; transform: translateY(-50%); color: var(--faint); font-weight: 700; z-index: 1; }
 .flow-card { padding: 1.1rem; }
